@@ -189,4 +189,7 @@
     <string name="ws_terminal_leave_body">“%1$s” is still running in the terminal.</string>
     <string name="ws_terminal_leave_stop">Stop and go back</string>
     <string name="ws_terminal_leave_keep">Keep running</string>
+    <string name="vm_follow_up_queue_full">Follow-up queue is full (20). Remove one first.</string>
+    <string name="vm_follow_up_kept_other_project">Queued follow-up kept for its project.</string>
+    <string name="vm_github_cli_timeout">GitHub CLI timed out. Try again.</string>
 </resources>

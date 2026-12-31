@@ -1331,12 +1331,11 @@ class RuntimeInstaller(private val context: Context) {
         val command = "export DEBIAN_FRONTEND=noninteractive; " +
             "dpkg --configure -a && " +
             "apt-get -o DPkg::Lock::Timeout=120 -f install -y && " +
-            "apt-get -o DPkg::Lock::Timeout=120 update && " +
-            "apt-get -o DPkg::Lock::Timeout=120 upgrade -y"
+            "apt-get -o DPkg::Lock::Timeout=120 update"
         runGuestCommand(
             proot = proot,
             command = command,
-            displayCommand = "dpkg --configure -a && apt-get -f install -y && apt-get update && apt-get upgrade -y",
+            displayCommand = "dpkg --configure -a && apt-get -f install -y && apt-get update",
             fraction = 0.69f,
             timeoutMs = 35 * 60 * 1_000L,
             onProgress = onProgress,
@@ -1799,7 +1798,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                     entry.isFile -> {
                         target.parentFile?.mkdirs()
                         FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
-                        runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
+                        runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111101101) }
                     }
                 }
                 entry = tar.nextEntry
@@ -1844,7 +1843,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                         entry.isFile -> {
                             target.parentFile?.mkdirs()
                             FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
-                            runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
+                            runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111101101) }
                         }
                     }
                 }
@@ -1889,7 +1888,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                         entry.isFile -> {
                             target.parentFile?.mkdirs()
                             FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
-                            runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
+                            runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111101101) }
                         }
                     }
                 }
@@ -1924,33 +1923,51 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             onBytes(destination.length(), destination.length())
             return
         }
-        var existing = temporary.takeIf(File::isFile)?.length() ?: 0L
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 20_000
-        connection.readTimeout = 120_000
-        connection.instanceFollowRedirects = true
-        if (existing > 0L) connection.setRequestProperty("Range", "bytes=$existing-")
-        check(connection.responseCode in 200..299) { str(R.string.rt_install_download_failed_http, connection.responseCode) }
-        val resumed = connection.responseCode == HttpURLConnection.HTTP_PARTIAL && existing > 0L
-        if (!resumed) {
-            temporary.delete()
-            existing = 0L
-        }
-        val total = connection.contentLengthLong.takeIf { it >= 0L }?.plus(existing) ?: -1L
-        connection.inputStream.use { input ->
-            FileOutputStream(temporary, resumed).use { output ->
-                val buffer = ByteArray(128 * 1024)
-                var downloaded = existing
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    downloaded += count
-                    onBytes(downloaded, total)
+        if (expectedBytes != null && temporary.length() > expectedBytes) temporary.delete()
+        var attempt = 0
+        while (true) {
+            attempt++
+            var existing = temporary.takeIf(File::isFile)?.length() ?: 0L
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 20_000
+            connection.readTimeout = 120_000
+            connection.instanceFollowRedirects = true
+            if (existing > 0L) connection.setRequestProperty("Range", "bytes=$existing-")
+            if (connection.responseCode == 416 && existing > 0L && attempt == 1) {
+                // Stale/corrupt .part at or past the real size: drop it and
+                // restart cleanly instead of failing every retry the same way.
+                connection.disconnect()
+                temporary.delete()
+                continue
+            }
+            check(connection.responseCode in 200..299) { str(R.string.rt_install_download_failed_http, connection.responseCode) }
+            val resumed = connection.responseCode == HttpURLConnection.HTTP_PARTIAL && existing > 0L
+            if (!resumed) {
+                temporary.delete()
+                existing = 0L
+            }
+            val total = connection.contentLengthLong.takeIf { it >= 0L }?.plus(existing) ?: -1L
+            val cap = expectedBytes ?: total.takeIf { it > 0L } ?: MAX_DOWNLOAD_BYTES
+            connection.inputStream.use { input ->
+                FileOutputStream(temporary, resumed).use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    var downloaded = existing
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        downloaded += count
+                        if (downloaded > cap) {
+                            temporary.delete()
+                            error("Download exceeded expected size")
+                        }
+                        output.write(buffer, 0, count)
+                        onBytes(downloaded, total)
+                    }
                 }
             }
+            connection.disconnect()
+            break
         }
-        connection.disconnect()
         val actual = digest(temporary, algorithm)
         if (!actual.equals(expectedChecksum, ignoreCase = true)) {
             temporary.delete()
@@ -1966,7 +1983,19 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
         connection.readTimeout = 30_000
         connection.setRequestProperty("Accept", "application/json")
         check(connection.responseCode in 200..299) { "Request failed with HTTP ${connection.responseCode}" }
-        return connection.inputStream.bufferedReader().use { it.readText() }.also { connection.disconnect() }
+        val bytes = connection.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                out.write(buffer, 0, count)
+                check(out.size() <= MAX_FETCH_TEXT_BYTES) { "Response too large" }
+            }
+            out.toByteArray()
+        }
+        connection.disconnect()
+        return bytes.toString(Charsets.UTF_8)
     }
 
     private fun digest(file: File, algorithm: String): String {
@@ -1996,6 +2025,8 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
         private const val GITHUB_CLI_VERSION = "2.100.0"
         private const val GITHUB_CLI_RELEASE_URL = "https://github.com/cli/cli/releases/download/v2.100.0/gh_2.100.0_linux_arm64.tar.gz"
         private const val GITHUB_CLI_RELEASE_SHA256 = "ea4e7a581a32ccad6cc7923cb1576ac5859ba4b9a16ab22eb8f8a96e78e2e961"
+        private const val MAX_DOWNLOAD_BYTES = 4L * 1024 * 1024 * 1024
+        private const val MAX_FETCH_TEXT_BYTES = 4 * 1024 * 1024
         private const val LEGACY_README = "# Pocket Dev project\n\nThis project is managed locally on Android.\n"
         private const val LEGACY_INDEX = "<!doctype html><title>Pocket Dev</title><h1>Hello from Android</h1>\n"
         private const val ROOTFS_VERSION = "ubuntu-20.04.5-arm64"

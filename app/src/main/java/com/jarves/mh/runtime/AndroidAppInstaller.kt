@@ -65,10 +65,8 @@ object AndroidAppInstaller {
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
                 setOriginatingUid(Process.myUid())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setRequireUserAction(
-                        if (isUpdate) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
-                        else PackageInstaller.SessionParams.USER_ACTION_REQUIRED,
-                    )
+                    // Always require user confirmation, including updates.
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     setPackageSource(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE)
@@ -77,18 +75,28 @@ object AndroidAppInstaller {
         val sessionId = installer.createSession(params)
         try {
             installer.openSession(sessionId).use { session ->
+                // Fingerprint the exact bytes copied into the session, not the
+                // file afterwards (it could be swapped in between).
+                val digest = MessageDigest.getInstance("SHA-256")
                 apk.inputStream().use { input ->
                     session.openWrite(apk.name, 0, apk.length()).use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                        }
                         session.fsync(output)
                     }
                 }
+                val copiedFingerprint = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                 val callback = Intent(context, AndroidAppInstallReceiver::class.java)
                     .setAction(ACTION_INSTALL_RESULT)
                     .setPackage(context.packageName)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                     .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
-                    .putExtra(EXTRA_APK_FINGERPRINT, fingerprint(apk))
+                    .putExtra(EXTRA_APK_FINGERPRINT, copiedFingerprint)
                     .putExtra(EXTRA_OPERATION_ID, operationId)
                     .putExtra(EXTRA_LAUNCH_AFTER_INSTALL, launchAfterInstall)
                 val mutabilityFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

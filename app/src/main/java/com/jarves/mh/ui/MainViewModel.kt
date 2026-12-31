@@ -210,6 +210,27 @@ internal fun utf8SizeInBytes(value: String): Long {
     return bytes
 }
 
+/** Drops a trailing incomplete UTF-8 sequence cut off by a head read. */
+internal fun trimIncompleteUtf8Tail(bytes: ByteArray): ByteArray {
+    var i = bytes.size - 1
+    var continuation = 0
+    while (i >= 0 && continuation < 3 && (bytes[i].toInt() and 0xC0) == 0x80) {
+        i--
+        continuation++
+    }
+    if (i < 0) return bytes
+    val lead = bytes[i].toInt() and 0xFF
+    val expected = when {
+        lead and 0x80 == 0 -> 1
+        lead and 0xE0 == 0xC0 -> 2
+        lead and 0xF0 == 0xE0 -> 3
+        lead and 0xF8 == 0xF0 -> 4
+        else -> return bytes
+    }
+    val present = bytes.size - i
+    return if (present < expected) bytes.copyOf(i) else bytes
+}
+
 enum class FileReadOnlyReason { TOO_LARGE, BINARY, INVALID_UTF8, UNSAFE, READ_ERROR }
 
 data class OpenedFileState(
@@ -484,6 +505,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var activeSessionMadeProgress: Boolean = false
     private val pendingFollowUps = java.util.ArrayDeque<QueuedFollowUp>()
     @Volatile private var steeringToFollowUp: Boolean = false
+    @Volatile private var suppressNextFollowUpStart: Boolean = false
     private val failedApiKeyIds = mutableSetOf<String>()
     private val folderMetadataCache = java.util.concurrent.ConcurrentHashMap<String, FolderMetadata>()
     private val folderCountsInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -603,6 +625,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // GitHub's official CLI owns its OAuth credential. Remove credentials from
         // the retired custom OAuth implementation and discover the real CLI status.
         vault.remove(LEGACY_GITHUB_TOKEN_KEY)
+        restoreQueuedFollowUps()
         viewModelScope.launch { refreshGitHubConnection() }
         RuntimeSetupController.restore(application)
         viewModelScope.launch(Dispatchers.IO) {
@@ -1177,6 +1200,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: return ProjectTerminalResult(str(R.string.vm_unsupported_terminal_process), 1, cwd)
         var offset = 0L
         val output = StringBuilder()
+        // Incremental UTF-8 decoding so multi-byte characters split across
+        // read chunks are not mangled.
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
+        var pendingBytes = ByteArray(0)
         var autoConfirmed = false
         while (process.isAlive || native.outputFile.length() > offset) {
             val available = native.outputFile.length() - offset
@@ -1191,9 +1220,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (count > 0) {
                 offset += count
-                output.append(bytes.decodeToString(0, count))
-                val visible = sanitizeTerminalOutput(output.toString().substringBefore(marker))
-                    .takeLast(MAX_PROJECT_TERMINAL_OUTPUT)
+                val chunk = pendingBytes + bytes.copyOf(count)
+                val inBuffer = java.nio.ByteBuffer.wrap(chunk)
+                val outBuffer = java.nio.CharBuffer.allocate(chunk.size + 16)
+                decoder.decode(inBuffer, outBuffer, false)
+                pendingBytes = ByteArray(inBuffer.remaining()).also { inBuffer.get(it) }
+                outBuffer.flip()
+                output.append(outBuffer)
+                // Retain only a bounded tail; the display cap is smaller, and
+                // reprocessing an ever-growing buffer is quadratic.
+                if (output.length > MAX_PROJECT_TERMINAL_OUTPUT * 4) {
+                    output.delete(0, output.length - MAX_PROJECT_TERMINAL_OUTPUT * 2)
+                }
+                val visible = sanitizeTerminalOutput(
+                    output.substring(maxOf(0, output.length - MAX_PROJECT_TERMINAL_OUTPUT * 2)).substringBefore(marker),
+                ).takeLast(MAX_PROJECT_TERMINAL_OUTPUT)
                 if (!autoConfirmed && shouldAutoConfirmPackageCommand(command, visible)) {
                     process.outputStream.write("y\n".toByteArray())
                     process.outputStream.flush()
@@ -2122,12 +2163,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
 
     fun toggleTheme() {
-        val next = if (_state.value.themeMode == com.jarves.mh.ui.theme.AppThemeMode.DARK) {
-            com.jarves.mh.ui.theme.AppThemeMode.LIGHT
-        } else {
-            com.jarves.mh.ui.theme.AppThemeMode.DARK
+        val systemDark = (getApplication<Application>().resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val currentlyDark = when (_state.value.themeMode) {
+            com.jarves.mh.ui.theme.AppThemeMode.DARK -> true
+            com.jarves.mh.ui.theme.AppThemeMode.LIGHT -> false
+            com.jarves.mh.ui.theme.AppThemeMode.SYSTEM -> systemDark
         }
-        setThemeMode(next)
+        setThemeMode(
+            if (currentlyDark) com.jarves.mh.ui.theme.AppThemeMode.LIGHT
+            else com.jarves.mh.ui.theme.AppThemeMode.DARK,
+        )
     }
 
     fun setThemeMode(mode: com.jarves.mh.ui.theme.AppThemeMode) {
@@ -3079,6 +3126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.apiPingStatus == ApiPingStatus.PINGING) return
         _state.update { it.copy(apiPingStatus = ApiPingStatus.PINGING, apiPingMessage = str(R.string.vm_ping_sending)) }
         viewModelScope.launch {
+            try {
             val key = vault.get(profile.apiKeyVaultId).orEmpty()
             val result = providerApi.validate(
                 profile.resolvedBaseUrl,
@@ -3096,6 +3144,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is ConnectionValidation.Failure -> _state.update {
                     it.copy(apiPingStatus = ApiPingStatus.FAILED, apiPingMessage = result.message)
+                }
+            }
+            } catch (error: Throwable) {
+                _state.update {
+                    it.copy(apiPingStatus = ApiPingStatus.FAILED, apiPingMessage = error.message?.take(240) ?: str(R.string.vm_unknown_error))
                 }
             }
         }
@@ -3977,8 +4030,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 guestWorkspacePath = "/workspace/github-auth",
                 outputFile = outputFile,
             )
+            val deadline = System.currentTimeMillis() + GITHUB_CLI_TIMEOUT_MS
+            while (process.isAlive && System.currentTimeMillis() < deadline) Thread.sleep(100)
+            if (process.isAlive) {
+                process.destroyForcibly()
+                process.waitFor()
+                return -1 to str(R.string.vm_github_cli_timeout)
+            }
             val exit = process.waitFor()
-            exit to sanitizeTerminalOutput(outputFile.readTailText(MAX_PROCESS_OUTPUT_BYTES)).trim()
+            // Repo lists can exceed the usual tail cap; read the whole file
+            // up to a generous bound instead of truncating JSON mid-stream.
+            val output = if (outputFile.length() <= MAX_GITHUB_CLI_OUTPUT_BYTES) {
+                outputFile.readText(Charsets.UTF_8)
+            } else {
+                outputFile.readTailText(MAX_PROCESS_OUTPUT_BYTES)
+            }
+            exit to sanitizeTerminalOutput(output).trim()
         } finally {
             outputFile.delete()
         }
@@ -4334,7 +4401,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ?: return@withContext OpenedFileState(path = path, loading = false, readOnlyReason = FileReadOnlyReason.UNSAFE)
                 runCatching {
                     val tooLarge = file.length() > MAX_EDITABLE_FILE_BYTES
-                    val bytes = if (tooLarge) file.readHeadBytes(MAX_EDITABLE_FILE_BYTES.toInt()) else file.readBytes()
+                    val rawBytes = if (tooLarge) file.readHeadBytes(MAX_EDITABLE_FILE_BYTES.toInt()) else file.readBytes()
+                    // A head read can cut a multi-byte character in half; drop
+                    // the incomplete tail instead of calling the file invalid.
+                    val bytes = if (tooLarge) trimIncompleteUtf8Tail(rawBytes) else rawBytes
                     if (bytes.any { it == 0.toByte() }) {
                         OpenedFileState(path = path, loading = false, readOnlyReason = FileReadOnlyReason.BINARY)
                     } else {
@@ -4363,13 +4433,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (_state.value.openedFile?.path == path) {
-                _state.update { it.copy(openedFile = loaded.copy(targetLine = targetLine, targetColumn = targetColumn)) }
+                val withDraft = restoreFileDraft(project, loaded)
+                _state.update { it.copy(openedFile = withDraft.copy(targetLine = targetLine, targetColumn = targetColumn)) }
             }
         }
     }
 
     fun closeFile() {
+        // A dirty draft is persisted (see updateFileDraft) and restored when
+        // the file is reopened, so closing never silently loses it.
         _state.update { it.copy(openedFile = null) }
+    }
+
+    private fun restoreFileDraft(project: Project, loaded: OpenedFileState): OpenedFileState {
+        if (loaded.content == null || loaded.readOnlyReason != null) return loaded
+        val saved = runCatching { JSONObject(preferences.fileDraftJson) }.getOrNull() ?: return loaded
+        if (saved.optString("projectId") != project.id || saved.optString("path") != loaded.path) return loaded
+        val draft = saved.optString("draft")
+        if (draft.isEmpty() || draft == loaded.content) return loaded
+        return loaded.copy(draft = draft, editing = true, dirty = true)
+    }
+
+    private fun persistFileDraft(opened: OpenedFileState) {
+        val project = _state.value.activeProject ?: return
+        preferences.fileDraftJson = if (opened.dirty) {
+            JSONObject()
+                .put("projectId", project.id)
+                .put("path", opened.path)
+                .put("draft", opened.draft)
+                .toString()
+        } else {
+            ""
+        }
     }
 
     fun beginFileEdit() {
@@ -4384,11 +4479,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateFileDraft(value: String) {
         val opened = _state.value.openedFile ?: return
         if (!opened.editing || opened.saving) return
-        _state.update { it.copy(openedFile = opened.copy(draft = value, dirty = value != opened.content, conflict = false)) }
+        val updated = opened.copy(draft = value, dirty = value != opened.content, conflict = false)
+        _state.update { it.copy(openedFile = updated) }
+        persistFileDraft(updated)
     }
 
     fun cancelFileEdit() {
         val opened = _state.value.openedFile ?: return
+        preferences.fileDraftJson = ""
         _state.update { it.copy(openedFile = opened.copy(editing = false, draft = opened.content.orEmpty(), dirty = false, conflict = false)) }
     }
 
@@ -4419,8 +4517,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (opened.originalFingerprint == null || fingerprint(file) != opened.originalFingerprint) {
                         return@runCatching false
                     }
+                    // Preserve the draft exactly, including trailing blank
+                    // lines; only convert line endings to the file's own.
                     var normalized = opened.draft.replace("\r\n", "\n").replace('\r', '\n')
-                    normalized = normalized.trimEnd('\n') + if (opened.hadTrailingNewline) "\n" else ""
                     if (opened.lineEnding == "\r\n") normalized = normalized.replace("\n", "\r\n")
                     val temporary = File(file.parentFile, ".${file.name}.${UUID.randomUUID()}.tmp")
                     try {
@@ -4445,6 +4544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(openedFile = it.openedFile?.copy(saving = false, conflict = true))
                 }
                 result.isSuccess -> {
+                    preferences.fileDraftJson = ""
                     _state.update { it.copy(toastMessage = str(R.string.file_saved)) }
                     invalidateFolderMetadata(project.id, listOf(opened.path))
                     refreshProjectFiles()
@@ -5003,8 +5103,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun queueFollowUp(project: Project, prompt: String, attachments: List<ChatAttachment>, selectedSkill: String?) {
+        if (pendingFollowUps.size >= MAX_QUEUED_FOLLOW_UPS) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_follow_up_queue_full)) }
+            return
+        }
         val requestText = prompt.trim().ifBlank { "Please review the attached files." }
         pendingFollowUps.addLast(QueuedFollowUp(projectId = project.id, prompt = requestText, attachments = attachments, selectedSkill = selectedSkill))
+        persistQueuedFollowUps()
         _state.update {
             it.copy(
                 pendingAttachments = emptyList(),
@@ -5019,6 +5124,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selected = pendingFollowUps.firstOrNull { it.id == id } ?: return
         pendingFollowUps.remove(selected)
         pendingFollowUps.addFirst(selected)
+        persistQueuedFollowUps()
         _state.update {
             it.copy(
                 queuedFollowUps = pendingFollowUps.toList(),
@@ -5041,7 +5147,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun removeQueuedFollowUp(id: String) {
         val selected = pendingFollowUps.firstOrNull { it.id == id } ?: return
         pendingFollowUps.remove(selected)
+        persistQueuedFollowUps()
         _state.update { it.copy(queuedFollowUps = pendingFollowUps.toList()) }
+    }
+
+    private fun persistQueuedFollowUps() {
+        val array = JSONArray()
+        pendingFollowUps.forEach { item ->
+            val attachments = JSONArray()
+            item.attachments.forEach { attachment ->
+                attachments.put(
+                    JSONObject()
+                        .put("displayName", attachment.displayName)
+                        .put("relativePath", attachment.relativePath)
+                        .put("mimeType", attachment.mimeType)
+                        .put("sizeBytes", attachment.sizeBytes),
+                )
+            }
+            array.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("projectId", item.projectId)
+                    .put("prompt", item.prompt)
+                    .put("attachments", attachments)
+                    .put("selectedSkill", item.selectedSkill ?: JSONObject.NULL),
+            )
+        }
+        preferences.queuedFollowUpsJson = array.toString()
+    }
+
+    private fun restoreQueuedFollowUps() {
+        val restored = runCatching {
+            val array = JSONArray(preferences.queuedFollowUpsJson)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val attachmentsArray = item.optJSONArray("attachments") ?: JSONArray()
+                QueuedFollowUp(
+                    id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    projectId = item.optString("projectId"),
+                    prompt = item.optString("prompt"),
+                    attachments = (0 until attachmentsArray.length()).mapNotNull { aIndex ->
+                        val a = attachmentsArray.optJSONObject(aIndex) ?: return@mapNotNull null
+                        ChatAttachment(
+                            displayName = a.optString("displayName"),
+                            relativePath = a.optString("relativePath"),
+                            mimeType = a.optString("mimeType"),
+                            sizeBytes = a.optLong("sizeBytes"),
+                        )
+                    },
+                    selectedSkill = item.optString("selectedSkill").takeIf { it.isNotBlank() && it != "null" },
+                ).takeIf { it.projectId.isNotBlank() && it.prompt.isNotBlank() }
+            }
+        }.getOrDefault(emptyList())
+        if (restored.isNotEmpty()) {
+            pendingFollowUps.addAll(restored.take(MAX_QUEUED_FOLLOW_UPS))
+            _state.update { it.copy(queuedFollowUps = pendingFollowUps.toList()) }
+        }
     }
 
     private fun startPrompt(project: Project, prompt: String, attachments: List<ChatAttachment>, selectedSkill: String?) {
@@ -5111,8 +5272,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun stopTask() {
         if (!_state.value.isRunning) return
         steeringToFollowUp = false
-        pendingFollowUps.clear()
-        _state.update { it.copy(queuedFollowUps = emptyList()) }
+        // Keep queued follow-ups; just do not auto-start the next one when
+        // this session ends. The user can steer/remove them explicitly.
+        suppressNextFollowUpStart = true
         viewModelScope.launch { activeRuntime().stopActiveSession() }
     }
 
@@ -5124,10 +5286,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val project = _state.value.activeProject
         if (project == null || project.id != next.projectId) {
-            pendingFollowUps.clear()
-            _state.update { it.copy(queuedFollowUps = emptyList()) }
+            // Project switched while queued: put it back instead of dropping
+            // the whole queue silently.
+            pendingFollowUps.addFirst(next)
+            _state.update {
+                it.copy(
+                    queuedFollowUps = pendingFollowUps.toList(),
+                    toastMessage = str(R.string.vm_follow_up_kept_other_project),
+                )
+            }
             return
         }
+        persistQueuedFollowUps()
         _state.update { it.copy(queuedFollowUps = pendingFollowUps.toList()) }
         startPrompt(project, next.prompt, next.attachments, next.selectedSkill)
     }
@@ -5525,12 +5695,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeRuntimeRequest = null
             failedApiKeyIds.clear()
             steeringToFollowUp = false
-            if (pendingFollowUps.isNotEmpty()) {
+            if (pendingFollowUps.isNotEmpty() && !suppressNextFollowUpStart) {
                 viewModelScope.launch {
                     delay(150)
                     if (!_state.value.isRunning) startNextFollowUp()
                 }
             }
+            suppressNextFollowUpStart = false
         }
         if (event is RuntimeEvent.FilesChanged || event is RuntimeEvent.SessionCompleted) {
             _state.value.activeProject?.id?.let { projectId ->
@@ -5734,6 +5905,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val MAX_EDITABLE_FILE_BYTES = 512_000L
         private const val MAX_PROJECT_TERMINAL_HISTORY = 100
         private const val MAX_PROJECT_TERMINAL_OUTPUT = 200_000
+        private const val MAX_QUEUED_FOLLOW_UPS = 20
+        private const val GITHUB_CLI_TIMEOUT_MS = 60_000L
+        private const val MAX_GITHUB_CLI_OUTPUT_BYTES = 16L * 1024 * 1024
         private const val MAX_ANDROID_BUILD_LOG = 300_000
         private const val MAX_LOGCAT_LINES = 5_000
         private const val MEMORY_PRESSURE_TERMINAL_LINES = 20

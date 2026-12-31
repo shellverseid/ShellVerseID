@@ -169,6 +169,11 @@ class BackupManager(
                             target.outputStream().buffered().use { output ->
                                 copy(zip, output, checkCancelled) { count ->
                                     done += count
+                                    // Do not trust the manifest: cap actual extracted
+                                    // bytes at what it declared (plus small slack).
+                                    if (done > total + RESTORE_SLACK_BYTES) {
+                                        throw InvalidBackupException("Backup file is larger than declared")
+                                    }
                                     progress(BackupProgress(BackupStage.READING, done, total, files))
                                 }
                             }
@@ -440,6 +445,7 @@ class BackupManager(
         private const val STAGING_DIR = "restore-staging"
         private const val PENDING_HOME_DIR = "restore-pending/home"
         private const val RUNTIME_HOME = "runtime/ubuntu/root"
+        private const val RESTORE_SLACK_BYTES = 1024L * 1024
         private const val MAX_JSON_BYTES = 64L * 1024 * 1024
         private const val COPY_BUFFER_BYTES = 64 * 1024
 

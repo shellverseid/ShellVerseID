@@ -134,9 +134,15 @@ android {
             )
         }
         release {
-            isMinifyEnabled = false
-            if (hasUploadSigning) {
-                signingConfig = signingConfigs.getByName("upload")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Fall back to the debug key when no upload keystore is configured
+            // (e.g. CI without signing secrets) so the release APK is always
+            // signed and directly installable instead of unsigned.
+            signingConfig = if (hasUploadSigning) {
+                signingConfigs.getByName("upload")
+            } else {
+                signingConfigs.getByName("debug")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

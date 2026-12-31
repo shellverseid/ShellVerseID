@@ -260,6 +260,7 @@ internal fun parseCustomProviderHeaders(text: String): Map<String, String>? {
         val name = line.substring(0, separator).trim()
         val value = line.substring(separator + 1).trim(' ', '\t')
         if (!headerName.matches(name) || value.isEmpty() ||
+            name.lowercase(Locale.ROOT) in setOf("host", "content-length", "content-type", "cookie") ||
             value.any { it != '\t' && it !in ' '..'~' } ||
             !names.add(name.lowercase(Locale.ROOT))
         ) return null

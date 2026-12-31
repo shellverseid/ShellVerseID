@@ -19,7 +19,11 @@ class ApiKeyVault(context: Context) {
 
     @Synchronized
     fun put(providerId: String, secret: String) {
-        if (secret.isBlank()) return
+        if (secret.isBlank()) {
+            // Saving an empty secret clears the saved key instead of keeping it.
+            remove(providerId)
+            return
+        }
         val entries = ensurePool(providerId)
         val active = entries.firstOrNull { it.id == activeId(providerId) } ?: entries.firstOrNull()
         if (active == null) {
@@ -174,7 +178,10 @@ class ApiKeyVault(context: Context) {
      * `claude setup-token` output, so pasted secrets can include line breaks or a "Bearer " prefix.
      */
     private fun cleanSecret(secret: String): String =
-        secret.trim().removePrefix("Bearer ").removePrefix("bearer ").filterNot(Char::isWhitespace)
+        secret.trim()
+            .replace(Regex("(?i)^bearer\\s+"), "")
+            .filterNot { it == '\n' || it == '\r' || it == '\t' }
+            .trim()
 
     private fun removeEncrypted(storageId: String) {
         preferences.edit().remove("$storageId.iv").remove("$storageId.value").apply()

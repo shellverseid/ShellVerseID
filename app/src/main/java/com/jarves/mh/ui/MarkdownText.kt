@@ -1,6 +1,9 @@
 package com.jarves.mh.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
 import com.jarves.mh.R
@@ -85,10 +89,23 @@ fun MarkdownText(
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
                 is MarkdownBlock.Paragraph -> {
-                    Text(
-                        text = formatInlineMarkdown(block.text),
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                        color = color,
+                    val annotated = formatInlineMarkdown(block.text)
+                    val context = LocalContext.current
+                    @Suppress("DEPRECATION")
+                    ClickableText(
+                        text = annotated,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp, color = color),
+                        onClick = { offset ->
+                            annotated.getStringAnnotations(tag = "URL", start = offset, end = offset)
+                                .firstOrNull()?.let { annotation ->
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                        },
                     )
                 }
             }
@@ -369,8 +386,14 @@ private fun formatInlineMarkdown(text: String): AnnotatedString {
 
                         if (closeBracket != -1 && openParen == closeBracket + 1 && closeParen != -1) {
                             val label = text.substring(i + 1, closeBracket)
-                            withStyle(SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Medium)) {
-                                append(label)
+                            val url = text.substring(openParen + 1, closeParen).trim()
+                            val style = SpanStyle(color = primaryColor, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Medium)
+                            if (url.startsWith("https://") || url.startsWith("http://")) {
+                                pushStringAnnotation(tag = "URL", annotation = url)
+                                withStyle(style) { append(label) }
+                                pop()
+                            } else {
+                                withStyle(style) { append(label) }
                             }
                             i = closeParen + 1
                         } else {
@@ -409,7 +432,7 @@ private fun parseMarkdown(raw: String): List<MarkdownBlock> {
     for (line in lines) {
         val trimmed = line.trim()
 
-        if (trimmed.startsWith("```")) {
+        if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
             if (inCodeBlock) {
                 blocks.add(MarkdownBlock.CodeBlock(codeLang, codeLines.joinToString("\n")))
                 codeLines.clear()
@@ -418,7 +441,7 @@ private fun parseMarkdown(raw: String): List<MarkdownBlock> {
             } else {
                 flushParagraph()
                 inCodeBlock = true
-                codeLang = trimmed.removePrefix("```").trim()
+                codeLang = trimmed.removePrefix("```").removePrefix("~~~").trim()
             }
             continue
         }
@@ -441,7 +464,7 @@ private fun parseMarkdown(raw: String): List<MarkdownBlock> {
         }
 
         // Headings (#, ##, ###)
-        if (trimmed.startsWith("#")) {
+        if (trimmed.startsWith("#") && trimmed.dropWhile { it == '#' }.startsWith(" ")) {
             flushParagraph()
             val level = trimmed.takeWhile { it == '#' }.length
             val text = trimmed.drop(level).trim()
@@ -461,7 +484,12 @@ private fun parseMarkdown(raw: String): List<MarkdownBlock> {
         if (trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ")) {
             flushParagraph()
             val indent = line.takeWhile { it.isWhitespace() }.length / 2
-            val text = trimmed.substring(2).trim()
+            var text = trimmed.substring(2).trim()
+            text = when {
+                text.startsWith("[ ] ") -> "☐ " + text.removePrefix("[ ] ")
+                text.startsWith("[x] ", ignoreCase = true) -> "☑ " + text.substring(4)
+                else -> text
+            }
             blocks.add(MarkdownBlock.BulletItem(indent, text))
             continue
         }
@@ -473,6 +501,15 @@ private fun parseMarkdown(raw: String): List<MarkdownBlock> {
             val num = orderedMatch.groupValues[1]
             val text = orderedMatch.groupValues[2]
             blocks.add(MarkdownBlock.NumberedItem(num, text))
+            continue
+        }
+
+        // Table rows: render cells separated, skip the --- separator row.
+        if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+            val cells = trimmed.trim('|').split('|').map { it.trim() }
+            if (cells.all { it.matches(Regex(":?-{2,}:?")) }) continue
+            flushParagraph()
+            blocks.add(MarkdownBlock.Paragraph(cells.joinToString("  |  ")))
             continue
         }
 

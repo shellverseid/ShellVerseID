@@ -25,6 +25,16 @@ private const val CLAUDE_CUSTOM_HEADERS_ID = "claude_custom_provider_headers"
 class AppPreferences(private val context: Context) {
     private val preferences = context.getSharedPreferences("pocket_preferences", Context.MODE_PRIVATE)
 
+    /** Queued follow-up prompts, persisted so process death does not lose them. */
+    var queuedFollowUpsJson: String
+        get() = preferences.getString("queued_follow_ups_json", "").orEmpty()
+        set(value) { preferences.edit().putString("queued_follow_ups_json", value).apply() }
+
+    /** Unsaved file-editor draft (project, path, text), persisted across process death. */
+    var fileDraftJson: String
+        get() = preferences.getString("file_draft_json", "").orEmpty()
+        set(value) { preferences.edit().putString("file_draft_json", value).apply() }
+
     var onboardingComplete: Boolean
         get() = preferences.getBoolean("onboarding_complete", false)
         set(value) { preferences.edit().putBoolean("onboarding_complete", value).apply() }
@@ -205,15 +215,17 @@ class AppPreferences(private val context: Context) {
         val kept = preferences.all.filterKeys { it in DEVICE_ONLY_KEYS }
         val editor = preferences.edit().clear()
         kept.forEach { (key, value) -> editor.putTyped(key, value) }
+        var imported = 0
         backup.keys().forEach { key ->
             if (key in DEVICE_ONLY_KEYS) return@forEach
+            if (++imported > 500 || key.length > 200 || key.any { it.isISOControl() }) return@forEach
             val item = backup.optJSONObject(key) ?: return@forEach
             when (item.optString("t")) {
                 "bool" -> editor.putBoolean(key, item.optBoolean("v"))
                 "int" -> editor.putInt(key, item.optInt("v"))
                 "long" -> editor.putLong(key, item.optLong("v"))
                 "float" -> editor.putFloat(key, item.optDouble("v").toFloat())
-                "string" -> editor.putString(key, item.optString("v"))
+                "string" -> item.optString("v").takeIf { it.length <= 4_000_000 }?.let { editor.putString(key, it) }
                 "set" -> item.optJSONArray("v")?.let { array ->
                     editor.putStringSet(key, (0 until array.length()).map(array::optString).toSet())
                 }
@@ -644,6 +656,8 @@ class AppPreferences(private val context: Context) {
             "dsh_version",
             "whats_new_seen_code",
             "backup_feature_seen",
+            // MCP config can contain env/header secrets; never export it in prefs.
+            "agent_mcp_servers_json",
         )
     }
 }

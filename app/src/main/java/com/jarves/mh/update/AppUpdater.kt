@@ -47,7 +47,17 @@ class AppUpdater(
             connection.setRequestProperty("Accept", "application/json")
             val code = connection.responseCode
             if (code !in 200..299) return null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val body = connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    out.write(buffer, 0, count)
+                    if (out.size() > MAX_MANIFEST_BYTES) return null
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
             val root = JSONObject(body)
             val versionCode = root.optLong("versionCode")
             if (versionCode <= BuildConfig.VERSION_CODE) return null
@@ -56,11 +66,16 @@ class AppUpdater(
                 ?: root
             val url = artifact.optString("url").ifBlank { artifact.optString("apkUrl") }
             if (!url.startsWith("https://")) return null
+            val sha = artifact.optString("sha256").lowercase()
+            if (!sha.matches(Regex("[0-9a-f]{64}"))) return null
+            val manifestHost = runCatching { URL(manifestUrl).host }.getOrNull()
+            val apkHost = runCatching { URL(url).host }.getOrNull() ?: return null
+            if (apkHost != manifestHost && apkHost !in ALLOWED_APK_HOSTS) return null
             AppUpdateInfo(
                 versionCode = versionCode,
                 versionName = root.optString("versionName", versionCode.toString()),
                 apkUrl = url,
-                sha256 = artifact.optString("sha256").lowercase(),
+                sha256 = sha,
                 sizeBytes = artifact.optLong("sizeBytes", -1L),
                 notes = root.optString("notes"),
             )
@@ -81,25 +96,35 @@ class AppUpdater(
             val code = connection.responseCode
             check(code in 200..299) { str(R.string.rt_update_download_failed, code) }
             val total = connection.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
-            connection.inputStream.use { input ->
-                partial.outputStream().use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    var downloaded = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                        downloaded += count
-                        progress(downloaded, total)
+            val cap = info.sizeBytes.takeIf { it > 0 } ?: MAX_APK_BYTES
+            try {
+                connection.inputStream.use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var downloaded = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            check(downloaded <= cap && downloaded <= MAX_APK_BYTES) {
+                                str(R.string.rt_update_download_failed, code)
+                            }
+                            output.write(buffer, 0, count)
+                            progress(downloaded, total)
+                        }
                     }
                 }
+            } catch (error: Throwable) {
+                partial.delete()
+                throw error
             }
         } finally {
             connection.disconnect()
         }
-        if (info.sha256.isNotBlank()) {
-            val actual = sha256(partial)
-            check(actual.equals(info.sha256, ignoreCase = true)) { str(R.string.rt_update_checksum_failed) }
+        val actual = sha256(partial)
+        if (!actual.equals(info.sha256, ignoreCase = true)) {
+            partial.delete()
+            error(str(R.string.rt_update_checksum_failed))
         }
         verifyApk(partial, info.versionCode)
         if (target.exists()) target.delete()
@@ -151,3 +176,9 @@ class AppUpdater(
     private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it) }
 }
+
+private const val MAX_MANIFEST_BYTES = 1024 * 1024
+private const val MAX_APK_BYTES = 500L * 1024 * 1024
+private val ALLOWED_APK_HOSTS = setOf(
+    "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
+)

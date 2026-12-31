@@ -57,12 +57,17 @@ class ProviderApiClient(private val context: Context? = null) {
             // OpenRouter is configured through Custom API so an account-scoped key does
             // not reduce discovery to the models allowed by that key's preferences.
             // The saved key is still used for validation and all inference requests.
-            val discoveryKey = if (isOpenRouterCatalogEndpoint(endpoint)) "" else apiKey
-            val response = request(endpoint, "GET", discoveryKey, protocol = protocol, customHeaders = customHeaders)
+            val publicCatalog = isOpenRouterCatalogEndpoint(endpoint)
+            val discoveryKey = if (publicCatalog) "" else apiKey
+            val response = request(
+                endpoint, "GET", discoveryKey, protocol = protocol,
+                customHeaders = if (publicCatalog) emptyMap() else customHeaders,
+            )
             when {
                 response.code == 401 || response.code == 403 -> {
                     authError = true
                     lastProviderMessage = providerErrorMessage(response.body)
+                    break // Same key will fail on every variant; stop burning requests.
                 }
                 response.code in 200..299 -> {
                     val models = chatCapableModels(ModelResponseParser.parse(response.body), endpoint)
@@ -122,7 +127,13 @@ class ProviderApiClient(private val context: Context? = null) {
         // though discovery and the endpoint itself were healthy.
         val response = request(endpoint, "POST", apiKey, body, protocol, readTimeoutMs = 45_000, customHeaders = customHeaders)
         when {
-            response.code in 200..299 -> ConnectionValidation.Success(text(R.string.rt_api_connection_verified, "Connection verified."))
+            response.code in 200..299 && isPlausibleCompletionBody(response.body) ->
+                ConnectionValidation.Success(text(R.string.rt_api_connection_verified, "Connection verified."))
+            response.code in 200..299 -> ConnectionValidation.Failure(
+                text(R.string.rt_api_check_base_url, "Check the Base URL and selected gateway protocol."),
+                providerErrorMessage(response.body),
+                text(R.string.rt_api_label_endpoint_error, "Endpoint error"),
+            )
             response.code == 401 || response.code == 403 -> ConnectionValidation.Failure(
                 text(R.string.rt_api_check_key, "Check this API key or select another saved key."),
                 providerErrorMessage(response.body),
@@ -205,10 +216,12 @@ class ProviderApiClient(private val context: Context? = null) {
                     setRequestProperty("anthropic-version", "2023-06-01")
                     if (apiKey.isNotBlank()) setRequestProperty("x-api-key", apiKey)
                 }
-                if (customHeaders.isNotEmpty()) {
-                    instanceFollowRedirects = false
-                    customHeaders.forEach(::setRequestProperty)
-                }
+                // Never follow redirects with credentials attached: a cross-host
+                // redirect could carry x-api-key/custom headers to a third party.
+                instanceFollowRedirects = false
+                customHeaders
+                    .filterKeys { it.lowercase() !in BLOCKED_CUSTOM_HEADERS }
+                    .forEach(::setRequestProperty)
                 if (body != null) doOutput = true
             }
             if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
@@ -230,10 +243,10 @@ class ProviderApiClient(private val context: Context? = null) {
     }
 
     internal fun modelEndpoints(baseUrl: String, protocol: ProviderProtocol): List<String> {
-        val base = baseUrl.trim().trimEnd('/')
+        val base = normalizeProviderBaseUrl(baseUrl)
         val withoutAnthropic = base.removeSuffix("/anthropic")
         val candidates = when (protocol) {
-            ProviderProtocol.OPENROUTER -> listOf("$base/v1/models")
+            ProviderProtocol.OPENROUTER -> listOf(if (base.endsWith("/v1")) "$base/models" else "$base/v1/models")
             ProviderProtocol.OPENAI_CHAT, ProviderProtocol.OPENAI_RESPONSES -> listOf("$base/models")
             else -> listOf("$base/v1/models", "$base/models", "$withoutAnthropic/models", "$withoutAnthropic/v1/models")
         }
@@ -241,9 +254,9 @@ class ProviderApiClient(private val context: Context? = null) {
     }
 
     internal fun messagesEndpoint(baseUrl: String, protocol: ProviderProtocol): String {
-        val base = baseUrl.trim().trimEnd('/')
+        val base = normalizeProviderBaseUrl(baseUrl)
         return when (protocol) {
-            ProviderProtocol.OPENROUTER -> "$base/v1/messages"
+            ProviderProtocol.OPENROUTER -> if (base.endsWith("/v1")) "$base/messages" else "$base/v1/messages"
             ProviderProtocol.OPENAI_CHAT -> "$base/chat/completions"
             ProviderProtocol.OPENAI_RESPONSES -> "$base/responses"
             else -> if (base.endsWith("/v1")) "$base/messages" else "$base/v1/messages"
@@ -327,6 +340,12 @@ class ProviderApiClient(private val context: Context? = null) {
             .replace(Regex("(?i)bearer\\s+\\S+"), "Bearer ••••")
             .replace(Regex("(?i)sk-[a-z0-9_-]{8,}"), "sk-••••")
             .replace(Regex("(?i)oc_sk_[a-z0-9_-]{8,}"), "oc_sk_••••")
+            .replace(Regex("AIza[a-zA-Z0-9_-]{10,}"), "AIza••••")
+            .replace(Regex("nvapi-[a-zA-Z0-9_-]{8,}"), "nvapi-••••")
+            .replace(Regex("xai-[a-zA-Z0-9_-]{8,}"), "xai-••••")
+            .replace(Regex("gh[pousr]_[a-zA-Z0-9]{8,}"), "gh_••••")
+            .replace(Regex("github_pat_[a-zA-Z0-9_]{8,}"), "github_pat_••••")
+            .replace(Regex("(?i)(x-api-key|api[-_ ]?key)\\s*[:=]\\s*\\S+"), "$1: ••••")
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(280)
@@ -339,6 +358,9 @@ class ProviderApiClient(private val context: Context? = null) {
         // small while working across OpenAI chat, Anthropic-compatible and router APIs.
         const val VALIDATION_MAX_TOKENS = 8
         const val MAX_PROVIDER_RESPONSE_CHARS = 2 * 1024 * 1024
+        val BLOCKED_CUSTOM_HEADERS = setOf(
+            "host", "content-length", "content-type", "cookie",
+        )
         val NON_CHAT_NVIDIA_MODEL_MARKERS = listOf(
             "embed", "rerank", "retriever", "flux", "sdxl", "stable-diffusion",
             "parakeet", "whisper", "canary", "riva", "tts", "asr", "ocdrnet", "paddleocr",
@@ -369,7 +391,7 @@ object ModelResponseParser {
                             val pricing = item.optJSONObject("pricing")
                             val free = id.endsWith(":free", ignoreCase = true) || pricing?.let {
                                 listOf("prompt", "completion", "request").all { field ->
-                                    it.optString(field, "0").toDoubleOrNull() == 0.0
+                                    it.has(field) && it.optString(field).toDoubleOrNull() == 0.0
                                 }
                             } == true
                             add(DiscoveredModel(id, label, free))
@@ -398,3 +420,34 @@ internal fun openCodeGoHeaders(endpoint: String, sessionId: String): Map<String,
             "x-opencode-session" to sessionId,
         )
     }
+
+/**
+ * Normalizes a user-entered provider base URL: drops query/fragment/userinfo
+ * and a trailing full-endpoint suffix, so endpoint paths are not doubled.
+ */
+internal fun normalizeProviderBaseUrl(raw: String): String {
+    var base = raw.trim()
+    val uri = runCatching { java.net.URI(base) }.getOrNull()
+    if (uri != null && uri.scheme != null && uri.host != null) {
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        base = "${uri.scheme.lowercase()}://${uri.host.lowercase()}$port${uri.path.orEmpty()}"
+    }
+    base = base.trimEnd('/')
+    for (suffix in listOf("/chat/completions", "/responses", "/messages", "/models")) {
+        if (base.endsWith(suffix, ignoreCase = true)) {
+            base = base.dropLast(suffix.length).trimEnd('/')
+            break
+        }
+    }
+    return base
+}
+
+/** A 2xx validation reply must look like a completion, not an HTML page. */
+internal fun isPlausibleCompletionBody(body: String): Boolean {
+    val trimmed = body.trim()
+    if (!trimmed.startsWith("{")) return false
+    val root = runCatching { JSONObject(trimmed) }.getOrNull() ?: return false
+    if (root.has("error") && !root.isNull("error")) return false
+    return root.has("choices") || root.has("content") || root.has("output") ||
+        root.has("id") || root.has("model")
+}

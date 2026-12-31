@@ -52,6 +52,8 @@ internal class NativeSpawnProcess private constructor(
     override fun isAlive(): Boolean = runCatching { exitValue(); false }.getOrDefault(true)
 
     companion object {
+        internal const val MAX_OUTPUT_FILE_BYTES = 256L * 1024 * 1024
+
         fun start(
             argv: List<String>,
             environment: Map<String, String>,
@@ -78,7 +80,20 @@ internal class NativeSpawnProcess private constructor(
                 Thread({
                     runCatching {
                         ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.adoptFd(outputFd)).use { source ->
-                            FileOutputStream(outputFile, false).use { destination -> source.copyTo(destination) }
+                            FileOutputStream(outputFile, false).use { destination ->
+                                // Cap retained output; keep draining so the guest never blocks.
+                                val buffer = ByteArray(64 * 1024)
+                                var written = 0L
+                                while (true) {
+                                    val count = source.read(buffer)
+                                    if (count < 0) break
+                                    if (written < MAX_OUTPUT_FILE_BYTES) {
+                                        val keep = minOf(count.toLong(), MAX_OUTPUT_FILE_BYTES - written).toInt()
+                                        destination.write(buffer, 0, keep)
+                                        written += keep
+                                    }
+                                }
+                            }
                         }
                     }
                 }, "pocket-pty-output").apply {
@@ -86,7 +101,21 @@ internal class NativeSpawnProcess private constructor(
                     start()
                 }
             }
-            return NativeSpawnProcess(spawned[0], outputFile, input, pump)
+            val process = NativeSpawnProcess(spawned[0], outputFile, input, pump)
+            if (pump == null) {
+                // Non-PTY output is written by native code straight to the file;
+                // stop a runaway guest before it fills the disk.
+                Thread({
+                    while (process.isAlive) {
+                        if (outputFile.length() > MAX_OUTPUT_FILE_BYTES) {
+                            process.destroyForcibly()
+                            break
+                        }
+                        Thread.sleep(1_000)
+                    }
+                }, "pocket-output-watchdog").apply { isDaemon = true; start() }
+            }
+            return process
         }
     }
 }
