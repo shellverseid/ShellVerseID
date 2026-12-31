@@ -91,6 +91,14 @@ enum class AgentKind(
         "Google's official coding agent · Google account",
         "39.9 MB",
     ),
+    // On-device GGUF chat. No Linux runtime bundle, provider or API key: the
+    // user imports a .gguf file and inference runs locally, without tools.
+    LOCAL_GGUF(
+        "local-gguf",
+        "Import GGUF",
+        "Offline local chat · import a GGUF model, no tools",
+        "GGUF",
+    ),
     ;
 
     companion object {
@@ -108,7 +116,11 @@ val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
     AgentKind.OPENCODE,
     AgentKind.DEEPSEEK_HARNESS,
     AgentKind.ANTIGRAVITY,
+    AgentKind.LOCAL_GGUF,
 )
+
+/** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
+val AgentKind.isLocalGguf: Boolean get() = this == AgentKind.LOCAL_GGUF
 
 /** Provider kinds usable with [AgentKind.OPENCODE]: key-based only, no Claude subscription login. */
 val OPENCODE_PROVIDERS: Set<ProviderKind> = setOf(
@@ -214,6 +226,7 @@ fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
     AgentKind.DEEPSEEK_HARNESS -> ProviderKind.entries.filter { it in DEEPSEEK_HARNESS_PROVIDERS }
     AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
     AgentKind.ANTIGRAVITY -> emptyList()
+    AgentKind.LOCAL_GGUF -> emptyList()
 }
 
 data class ProviderProfile(

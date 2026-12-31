@@ -51,4 +51,32 @@
     <string name="md_reason_dsh_blocked">DeepSeek Harness terhalang untuk menyelesaikan tugas</string>
     <string name="md_tool_failed">Tool gagal</string>
     <string name="md_tool_completed_successfully">Berhasil diselesaikan</string>
+    <!-- Import GGUF: agen chat lokal di perangkat -->
+    <string name="local_gguf_tab">GGUF</string>
+    <string name="local_gguf_title">Model GGUF lokal</string>
+    <string name="local_gguf_description">Impor file model .gguf dan chat sepenuhnya offline di HP ini. Tanpa API key dan tanpa download runtime.</string>
+    <string name="local_gguf_chat_only_note">Chat lokal saja — tanpa tool, akses file, atau terminal. Model ini tidak bisa membaca, mengubah, atau menjalankan file proyek.</string>
+    <string name="local_gguf_import">Impor GGUF</string>
+    <string name="local_gguf_importing">Mengimpor model…</string>
+    <string name="local_gguf_imported">Model terimpor: %1$s</string>
+    <string name="local_gguf_import_failed">Gagal mengimpor file itu: %1$s</string>
+    <string name="local_gguf_no_models">Belum ada model terimpor. Impor file .gguf untuk mulai chat offline.</string>
+    <string name="local_gguf_active">Aktif</string>
+    <string name="local_gguf_use">Pakai</string>
+    <string name="local_gguf_delete">Hapus</string>
+    <string name="local_gguf_delete_confirm_title">Hapus model ini?</string>
+    <string name="local_gguf_delete_confirm_message">%1$s (%2$s) akan dihapus dari HP ini.</string>
+    <string name="local_gguf_deleted">Model dihapus</string>
+    <string name="local_gguf_delete_failed">Gagal menghapus model itu</string>
+    <string name="local_gguf_device_ram">RAM HP: %1$s</string>
+    <string name="local_gguf_ram_warning">Model ini besar untuk RAM HP ini (%1$s). Mungkin lambat atau gagal dimuat; model kuantisasi yang lebih kecil lebih aman.</string>
+    <string name="local_gguf_settings_title">Pengaturan generasi</string>
+    <string name="local_gguf_context_size">Ukuran konteks</string>
+    <string name="local_gguf_context_value">%1$d token</string>
+    <string name="local_gguf_temperature">Temperatur</string>
+    <string name="local_gguf_max_tokens">Token balasan maks</string>
+    <string name="local_gguf_no_model_selected">Impor dan pilih model GGUF dulu (tab Agent, Import GGUF).</string>
+    <string name="local_gguf_ready">Offline · %1$s</string>
+    <string name="local_gguf_not_ready">Belum ada model</string>
+    <string name="local_gguf_active_model">Model aktif: %1$s</string>
 </resources>

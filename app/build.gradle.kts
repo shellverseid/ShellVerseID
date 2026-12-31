@@ -114,6 +114,16 @@ android {
             buildConfigField("String", "APP_UPDATE_MANIFEST_URL", buildConfigString(appUpdateManifestUrl))
             buildConfigField("String", "APP_VARIANT", "\"online\"")
         }
+        // Side-by-side clone with local GGUF support: installs next to the
+        // regular app instead of replacing it (own applicationId + data).
+        create("gguf") {
+            dimension = "runtimeDelivery"
+            applicationIdSuffix = ".gguf"
+            buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "false")
+            buildConfigField("String", "RUNTIME_RELEASE_BASE_URL", buildConfigString(runtimeReleaseBaseUrl))
+            buildConfigField("String", "APP_UPDATE_MANIFEST_URL", buildConfigString(appUpdateManifestUrl))
+            buildConfigField("String", "APP_VARIANT", "\"gguf\"")
+        }
         create("offline") {
             dimension = "runtimeDelivery"
             buildConfigField("boolean", "OFFLINE_RUNTIME_BUNDLES", "true")

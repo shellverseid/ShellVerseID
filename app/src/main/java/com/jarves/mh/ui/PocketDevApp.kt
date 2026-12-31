@@ -1608,6 +1608,7 @@ private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind):
             AgentKind.CLAUDE_CODE -> CLAUDE_RUNTIME_DOWNLOAD_MB
             AgentKind.DEEPSEEK_HARNESS -> DSH_RUNTIME_DOWNLOAD_MB
             AgentKind.ANTIGRAVITY -> AGY_RUNTIME_DOWNLOAD_MB
+            AgentKind.LOCAL_GGUF -> 0
         } +
         (if (DevStack.PYTHON in selected) PYTHON_RUNTIME_DOWNLOAD_MB else 0) +
         (if (DevStack.ANDROID in selected) ANDROID_RUNTIME_DOWNLOAD_MB else 0)
@@ -1698,12 +1699,14 @@ private fun AgentChoiceRow(
         AgentKind.CLAUDE_CODE -> Color(0xFFD97757)
         AgentKind.DEEPSEEK_HARNESS -> Color(0xFF4D6BFE)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
+        AgentKind.LOCAL_GGUF -> Color(0xFF00E5FF)
     }
     val mark = when (agent) {
         AgentKind.OPENCODE -> "OC"
         AgentKind.CLAUDE_CODE -> "CC"
         AgentKind.DEEPSEEK_HARNESS -> "DS"
         AgentKind.ANTIGRAVITY -> "AG"
+        AgentKind.LOCAL_GGUF -> "GG"
     }
     Row(
         modifier = Modifier
@@ -2593,6 +2596,12 @@ private fun RootScreenHost(
                     onSetAntigravityModel = viewModel::setAntigravityModel,
                     onSetAntigravityEffort = viewModel::setAntigravityEffort,
                     onOpenMcpServers = onOpenMcpServers,
+                    onImportLocalGgufModel = viewModel::importLocalGgufModel,
+                    onSelectLocalGgufModel = viewModel::selectLocalGgufModel,
+                    onDeleteLocalGgufModel = viewModel::deleteLocalGgufModel,
+                    onSetLocalGgufContextSize = viewModel::setLocalGgufContextSize,
+                    onSetLocalGgufTemperature = viewModel::setLocalGgufTemperature,
+                    onSetLocalGgufMaxTokens = viewModel::setLocalGgufMaxTokens,
                 )
                 RootScreen.SETTINGS -> SettingsScreen(
                     state = state,

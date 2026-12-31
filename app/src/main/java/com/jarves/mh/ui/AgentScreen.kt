@@ -1,5 +1,8 @@
 package com.jarves.mh.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
@@ -51,6 +55,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,8 +68,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -107,6 +114,7 @@ import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.inferredDshApiForUrl
 import com.jarves.mh.model.normalizedGatewayApi
 import com.jarves.mh.model.normalizedProviderBaseUrl
+import com.jarves.mh.model.isLocalGguf
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.DiscoveredModel
@@ -114,6 +122,7 @@ import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.runtime.AntigravityAuthStatus
 import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketOrange
+import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.ShellGradientBrush
 import kotlinx.coroutines.launch
 
@@ -230,6 +239,12 @@ fun AgentScreen(
     onSetAntigravityModel: (String) -> Unit = {},
     onSetAntigravityEffort: (String) -> Unit = {},
     onOpenMcpServers: () -> Unit = {},
+    onImportLocalGgufModel: (Uri) -> Unit = {},
+    onSelectLocalGgufModel: (String) -> Unit = {},
+    onDeleteLocalGgufModel: (String) -> Unit = {},
+    onSetLocalGgufContextSize: (Int) -> Unit = {},
+    onSetLocalGgufTemperature: (Float) -> Unit = {},
+    onSetLocalGgufMaxTokens: (Int) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -292,7 +307,8 @@ fun AgentScreen(
     val orderedAgents = remember(state.primaryAgentKind) {
         listOf(state.primaryAgentKind) + SELECTABLE_AGENT_KINDS.filterNot { it == state.primaryAgentKind }
     }
-    val viewedAgentInstalled = state.installedAgentVersions.containsKey(viewedAgent)
+    val viewedAgentInstalled = viewedAgent.isLocalGguf ||
+        state.installedAgentVersions.containsKey(viewedAgent)
 
     val providerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val antigravitySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -388,9 +404,16 @@ fun AgentScreen(
     val isAntigravity = state.agentKind == AgentKind.ANTIGRAVITY
     val antigravityTesting = isAntigravity && state.apiPingStatus == ApiPingStatus.PINGING
     val antigravityHelloFailed = isAntigravity && state.apiPingStatus == ApiPingStatus.FAILED
-    val pillLoading = antigravityTesting || (!isAntigravity && state.apiPingStatus == ApiPingStatus.PINGING)
+    val pillLoading = antigravityTesting ||
+        (!isAntigravity && !state.agentKind.isLocalGguf && state.apiPingStatus == ApiPingStatus.PINGING)
 
-    val (dot, label, pillBg) = if (isAntigravity) {
+    val (dot, label, pillBg) = if (state.agentKind.isLocalGguf) {
+        if (state.localGguf.activeModel != null) {
+            Triple(Color(0xFF58C9A3), stringResource(R.string.local_gguf_active), Color(0xFF58C9A3).copy(alpha = 0.13f))
+        } else {
+            Triple(PocketOrange, stringResource(R.string.local_gguf_not_ready), PocketOrange.copy(alpha = 0.13f))
+        }
+    } else if (isAntigravity) {
         when {
             antigravityTesting -> Triple(PocketOrange, stringResource(R.string.agent_status_testing), PocketOrange.copy(alpha = 0.13f))
             state.antigravityAuth.status != AntigravityAuthStatus.SIGNED_IN || antigravityHelloFailed ->
@@ -840,6 +863,10 @@ fun AgentScreen(
                             Text(
                                 if (isAntigravity) {
                                     "Antigravity · ${formatAntigravityModelName(state.antigravityModel)}"
+                                } else if (state.agentKind.isLocalGguf) {
+                                    state.localGguf.activeModel?.let {
+                                        stringResource(R.string.local_gguf_ready, it.displayName)
+                                    } ?: stringResource(R.string.local_gguf_not_ready)
                                 } else {
                                     "${state.agentKind.localizedTitle()} · ${model.ifBlank { selectedKind.localizedTitle() }}"
                                 },
@@ -902,13 +929,14 @@ fun AgentScreen(
                             orderedAgents.forEach { agent ->
                                 val isSelected = viewedAgent == agent
                                 val installedVersion = state.installedAgentVersions[agent]
-                                val isInstalled = installedVersion != null
+                                val isInstalled = agent.isLocalGguf || installedVersion != null
                                 val updateAvailable = state.agentUpdates.containsKey(agent)
                                 val shortTitle = when (agent) {
                                     AgentKind.ANTIGRAVITY -> "Antigravity"
                                     AgentKind.DEEPSEEK_HARNESS -> "DeepSeek"
                                     AgentKind.OPENCODE -> "OpenCode"
                                     AgentKind.CLAUDE_CODE -> "Claude Code"
+                                    AgentKind.LOCAL_GGUF -> stringResource(R.string.local_gguf_tab)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
@@ -922,16 +950,20 @@ fun AgentScreen(
                                         },
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 2.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 shortTitle,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 12.sp,
+                                                // 11sp keeps four tabs (incl. "Antigravity")
+                                                // on one line on narrow phones.
+                                                fontSize = 11.sp,
                                                 color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                             if (updateAvailable) {
                                                 Spacer(Modifier.width(3.dp))
@@ -1005,6 +1037,7 @@ fun AgentScreen(
                                 AgentKind.CLAUDE_CODE -> R.string.agent_title_claude
                                 AgentKind.DEEPSEEK_HARNESS -> R.string.agent_title_deepseek
                                 AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
+                                AgentKind.LOCAL_GGUF -> R.string.agent_title_local_gguf
                             },
                         )
                         Spacer(Modifier.height(8.dp))
@@ -1046,6 +1079,16 @@ fun AgentScreen(
             item {
                 if (!viewedAgentInstalled || viewedAgent != state.agentKind) {
                     // Installation/selection guidance is shown directly below the tabs.
+                } else if (state.agentKind.isLocalGguf) {
+                    AgentLocalGgufCard(
+                        state = state,
+                        onImportModel = onImportLocalGgufModel,
+                        onSelectModel = onSelectLocalGgufModel,
+                        onDeleteModel = onDeleteLocalGgufModel,
+                        onSetContextSize = onSetLocalGgufContextSize,
+                        onSetTemperature = onSetLocalGgufTemperature,
+                        onSetMaxTokens = onSetLocalGgufMaxTokens,
+                    )
                 } else if (state.agentKind == AgentKind.ANTIGRAVITY) {
                     AgentAntigravityCard(
                         state = state,
@@ -1232,6 +1275,7 @@ fun AgentScreen(
             }
 
             item(key = "mcp-servers") {
+                if (viewedAgent.isLocalGguf) return@item
                 OutlinedButton(onClick = onOpenMcpServers, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Link, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -1239,8 +1283,9 @@ fun AgentScreen(
                 }
             }
 
-            // ── 3. Runtime Updates Card ──
+            // ── 3. Runtime Updates Card (not for local GGUF: no bundle) ──
             item {
+                if (viewedAgent.isLocalGguf) return@item
                 AgentUpdateBlock(
                     state = state,
                     onCheck = onCheckAgentUpdates,
@@ -1257,7 +1302,13 @@ fun AgentScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        stringResource(R.string.agent_security_footer),
+                        stringResource(
+                            if (viewedAgent.isLocalGguf) {
+                                R.string.local_gguf_chat_only_note
+                            } else {
+                                R.string.agent_security_footer
+                            },
+                        ),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         textAlign = TextAlign.Center,
@@ -1265,6 +1316,297 @@ fun AgentScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * Import GGUF panel: only models the user imported themselves are listed
+ * (select/delete). There is deliberately no built-in catalog or download
+ * recommendation; the user brings their own .gguf file.
+ */
+@Composable
+private fun AgentLocalGgufCard(
+    state: AppUiState,
+    onImportModel: (Uri) -> Unit,
+    onSelectModel: (String) -> Unit,
+    onDeleteModel: (String) -> Unit,
+    onSetContextSize: (Int) -> Unit,
+    onSetTemperature: (Float) -> Unit,
+    onSetMaxTokens: (Int) -> Unit,
+) {
+    val local = state.localGguf
+    // .gguf has no reliable MIME type, so accept any file and let the store
+    // validate the content.
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(onImportModel) }
+    var pendingDelete by remember { mutableStateOf<LocalGgufModelUi?>(null) }
+
+    pendingDelete?.let { model ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.local_gguf_delete_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.local_gguf_delete_confirm_message,
+                        model.displayName,
+                        formatAgentBytes(model.sizeBytes),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteModel(model.id)
+                    pendingDelete = null
+                }) { Text(stringResource(R.string.local_gguf_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(stringResource(R.string.local_gguf_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.local_gguf_description),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = null,
+                    tint = PocketOrange,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.local_gguf_chat_only_note),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            GradientButton(
+                onClick = { importLauncher.launch(arrayOf("*/*")) },
+                enabled = !local.importing,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                if (local.importing) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.local_gguf_importing), fontWeight = FontWeight.Bold)
+                } else {
+                    Text(stringResource(R.string.local_gguf_import), fontWeight = FontWeight.Bold)
+                }
+            }
+
+            local.message?.let { message ->
+                Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (local.deviceRamBytes > 0) {
+                Text(
+                    stringResource(R.string.local_gguf_device_ram, formatAgentBytes(local.deviceRamBytes)),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (local.models.isEmpty()) {
+                Text(
+                    stringResource(R.string.local_gguf_no_models),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                local.models.forEach { model ->
+                    val tooLargeForRam = local.deviceRamBytes > 0 &&
+                        model.sizeBytes > local.deviceRamBytes * 3 / 5
+                    Surface(
+                        color = if (model.isActive) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (model.isActive) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        model.displayName,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        formatAgentBytes(model.sizeBytes),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (model.isActive) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFF58C9A3),
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            stringResource(R.string.local_gguf_active),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF58C9A3),
+                                        )
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = { onSelectModel(model.id) },
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text(stringResource(R.string.local_gguf_use), fontSize = 11.sp)
+                                    }
+                                }
+                                IconButton(onClick = { pendingDelete = model }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.local_gguf_delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (tooLargeForRam) {
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = PocketOrange,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        stringResource(
+                                            R.string.local_gguf_ram_warning,
+                                            formatAgentBytes(local.deviceRamBytes),
+                                        ),
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = PocketOrange,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            Text(
+                stringResource(R.string.local_gguf_settings_title),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+
+            val contextSteps = listOf(512, 1024, 2048, 4096, 8192, 16384, 32768)
+            var contextIndex by remember(local.contextSize) {
+                mutableStateOf(
+                    contextSteps.indexOfFirst { it >= local.contextSize }
+                        .takeIf { it >= 0 } ?: contextSteps.lastIndex,
+                )
+            }
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.local_gguf_context_size),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(R.string.local_gguf_context_value, contextSteps[contextIndex]),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Slider(
+                value = contextIndex.toFloat(),
+                onValueChange = { contextIndex = it.toInt().coerceIn(0, contextSteps.lastIndex) },
+                onValueChangeFinished = { onSetContextSize(contextSteps[contextIndex]) },
+                valueRange = 0f..contextSteps.lastIndex.toFloat(),
+                steps = contextSteps.size - 2,
+            )
+
+            var temperature by remember(local.temperature) { mutableStateOf(local.temperature) }
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.local_gguf_temperature),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "%.2f".format(temperature),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Slider(
+                value = temperature,
+                onValueChange = { temperature = it },
+                onValueChangeFinished = { onSetTemperature(temperature) },
+                valueRange = 0f..2f,
+                steps = 39,
+            )
+
+            var maxTokens by remember(local.maxTokens) { mutableStateOf(local.maxTokens.toFloat()) }
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.local_gguf_max_tokens),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(R.string.local_gguf_context_value, maxTokens.toInt()),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Slider(
+                value = maxTokens,
+                onValueChange = { maxTokens = (it / 64f).toInt().coerceAtLeast(1) * 64f },
+                onValueChangeFinished = { onSetMaxTokens(maxTokens.toInt()) },
+                valueRange = 64f..8192f,
+            )
         }
     }
 }

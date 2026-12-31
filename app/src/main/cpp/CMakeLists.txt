@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(mobile_harness_native C ASM)
+project(mobile_harness_native C CXX ASM)
 
 if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
     message(FATAL_ERROR "Mobile Harness currently supports only arm64-v8a")
@@ -23,7 +23,11 @@ target_compile_definitions(talloc PRIVATE
 )
 set_target_properties(talloc PROPERTIES OUTPUT_NAME talloc SOVERSION 2)
 
-add_library(android-shmem SHARED "${SHM_ROOT}/shmem.c")
+# android_shmem_wrap.c #includes shmem.c and rewrites its ashv_key_*
+# registry-symlink path at runtime (PROOT_TMP_DIR/TMPDIR/...), so the
+# library works for any applicationId (online + .gguf clone). _PATH_TMP
+# below is only the legacy fallback candidate; see the wrapper for details.
+add_library(android-shmem SHARED android_shmem_wrap.c)
 target_include_directories(android-shmem PUBLIC "${SHM_ROOT}")
 target_compile_definitions(android-shmem PRIVATE _PATH_TMP="/data/data/com.jarves.mh/cache/")
 target_link_libraries(android-shmem PRIVATE log android)
@@ -135,3 +139,54 @@ add_custom_command(TARGET prootloader-carrier POST_BUILD
 foreach(target pocketspawn talloc android-shmem prootloader proot proot-carrier prootloader-carrier)
     target_link_options(${target} PRIVATE "-Wl,-z,max-page-size=16384")
 endforeach()
+
+# --- llama.cpp: local GGUF inference (libshellverse_llama.so) -----------------
+# Pinned submodule: third_party/llama.cpp at tag v1.2.0. llama + ggml are
+# linked statically into the single JNI shared library; no extra .so files
+# are packaged and no libomp is required at runtime.
+set(LLAMA_ROOT "${PROJECT_ROOT}/third_party/llama.cpp")
+if(NOT EXISTS "${LLAMA_ROOT}/CMakeLists.txt")
+    message(FATAL_ERROR
+        "llama.cpp submodule is not checked out. Run: "
+        "git submodule update --init third_party/llama.cpp")
+endif()
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_APP OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+# LLAMA_CURL is a deprecated no-op in v1.2.0; kept explicit so a future pin
+# bump cannot silently pull curl in.
+set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+# GGML_NATIVE=OFF with no GGML_CPU_ARM_ARCH compiles the portable armv8-a
+# baseline: runs on every arm64 device but without dotprod/i8mm kernels
+# (noticeably slower). To trade old-device compatibility for speed, set e.g.
+#   set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+# Devices without dotprod (Cortex-A53/A72/A73 class) would then SIGILL.
+
+# Static llama/ggml archives are linked into a shared library, so they must
+# be position-independent. The NDK clang defaults to PIC, but do not rely
+# on it.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# EXCLUDE_FROM_ALL: AGP builds the ALL target, so only the llama/ggml
+# libraries shellverse_llama actually links get compiled (llama.cpp's
+# vendor/ helpers and anything else stay out of the build).
+add_subdirectory("${LLAMA_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/llama.cpp" EXCLUDE_FROM_ALL)
+
+add_library(shellverse_llama SHARED llama_jni.cpp)
+target_compile_features(shellverse_llama PRIVATE cxx_std_17)
+target_link_libraries(shellverse_llama PRIVATE llama log android)
+# Keep llama/ggml symbols out of the dynamic symbol table; only the JNI
+# entry points (in llama_jni.cpp itself) stay exported.
+target_link_options(shellverse_llama PRIVATE
+    "-Wl,--exclude-libs,ALL"
+    "-Wl,-z,max-page-size=16384")

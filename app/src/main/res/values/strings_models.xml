@@ -51,4 +51,32 @@
     <string name="md_reason_dsh_blocked">DeepSeek Harness was blocked from completing the task</string>
     <string name="md_tool_failed">Tool failed</string>
     <string name="md_tool_completed_successfully">Completed successfully</string>
+    <!-- Import GGUF: on-device local chat agent -->
+    <string name="local_gguf_tab">GGUF</string>
+    <string name="local_gguf_title">Local GGUF model</string>
+    <string name="local_gguf_description">Import a .gguf model file and chat fully offline on this phone. No API key and no runtime download.</string>
+    <string name="local_gguf_chat_only_note">Local chat only — no tools, file access or terminal. It cannot read, edit or run project files.</string>
+    <string name="local_gguf_import">Import GGUF</string>
+    <string name="local_gguf_importing">Importing model…</string>
+    <string name="local_gguf_imported">Model imported: %1$s</string>
+    <string name="local_gguf_import_failed">Could not import that file: %1$s</string>
+    <string name="local_gguf_no_models">No model imported yet. Import a .gguf file to start chatting offline.</string>
+    <string name="local_gguf_active">Active</string>
+    <string name="local_gguf_use">Use</string>
+    <string name="local_gguf_delete">Delete</string>
+    <string name="local_gguf_delete_confirm_title">Delete this model?</string>
+    <string name="local_gguf_delete_confirm_message">%1$s (%2$s) will be removed from this phone.</string>
+    <string name="local_gguf_deleted">Model deleted</string>
+    <string name="local_gguf_delete_failed">Could not delete that model</string>
+    <string name="local_gguf_device_ram">Phone RAM: %1$s</string>
+    <string name="local_gguf_ram_warning">This model is large for this phone’s RAM (%1$s). It may run slowly or fail to load; a smaller quantised model is safer.</string>
+    <string name="local_gguf_settings_title">Generation settings</string>
+    <string name="local_gguf_context_size">Context size</string>
+    <string name="local_gguf_context_value">%1$d tokens</string>
+    <string name="local_gguf_temperature">Temperature</string>
+    <string name="local_gguf_max_tokens">Max reply tokens</string>
+    <string name="local_gguf_no_model_selected">Import and select a GGUF model first (Agent tab, Import GGUF).</string>
+    <string name="local_gguf_ready">Offline · %1$s</string>
+    <string name="local_gguf_not_ready">No model yet</string>
+    <string name="local_gguf_active_model">Active model: %1$s</string>
 </resources>

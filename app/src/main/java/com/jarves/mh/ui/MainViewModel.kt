@@ -49,6 +49,7 @@ import com.jarves.mh.model.apiKeyVaultId
 import com.jarves.mh.model.isApiKeyFailureReason
 import com.jarves.mh.model.runtimeEventImpliesProgress
 import com.jarves.mh.model.providerProtocolForAgent
+import com.jarves.mh.model.isLocalGguf
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.network.ProviderApiClient
@@ -62,6 +63,9 @@ import com.jarves.mh.runtime.AntigravityAuthController
 import com.jarves.mh.runtime.AntigravityAuthState
 import com.jarves.mh.runtime.AntigravityAuthStatus
 import com.jarves.mh.runtime.AntigravityRuntimeBridge
+import com.jarves.mh.runtime.local.LocalGgufBridge
+import com.jarves.mh.runtime.local.LocalGgufPreferences
+import com.jarves.mh.runtime.local.LocalModelStore
 import com.jarves.mh.runtime.NativeSpawnProcess
 import com.jarves.mh.runtime.WorkspaceGit
 import com.jarves.mh.runtime.WorkspaceGitDiff
@@ -313,6 +317,28 @@ private data class ImportedZipProject(
     val sourceAttachment: ChatAttachment,
 )
 
+/** One imported GGUF model as shown in the Import GGUF tab. */
+data class LocalGgufModelUi(
+    val id: String,
+    val displayName: String,
+    val sizeBytes: Long,
+    val isActive: Boolean,
+)
+
+/** State for the on-device GGUF agent: imported models + generation settings. */
+data class LocalGgufUiState(
+    val models: List<LocalGgufModelUi> = emptyList(),
+    val activeModelId: String? = null,
+    val contextSize: Int = 4096,
+    val temperature: Float = 0.7f,
+    val maxTokens: Int = 512,
+    val importing: Boolean = false,
+    val message: String? = null,
+    val deviceRamBytes: Long = 0L,
+) {
+    val activeModel: LocalGgufModelUi? get() = models.firstOrNull { it.isActive }
+}
+
 data class AppUiState(
     val startupStage: StartupStage = StartupStage.CHECKING,
     val startupProgress: Float = 0f,
@@ -423,6 +449,7 @@ data class AppUiState(
     val antigravityEffort: String = "high",
     val antigravityModels: List<String> = emptyList(),
     val antigravityModelsLoading: Boolean = false,
+    val localGguf: LocalGgufUiState = LocalGgufUiState(),
     val androidBuildRunning: Boolean = false,
     val androidBuildMessage: String? = null,
     val androidBuildPhase: AndroidBuildPhase = AndroidBuildPhase.IDLE,
@@ -475,7 +502,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.value.activeChatId?.let { preferences.saveAgentConversation(AgentKind.ANTIGRAVITY, projectId, it, id) }
         },
     )
-    private val agentRegistry = AgentRegistry.builtIns(opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime)
+    /*
+     * Import GGUF (on-device) wiring against runtime/local:
+     *   LocalModelStore(context, prefs): listModels(): List<LocalModel(name, path,
+     *     sizeBytes, displayName)>, suspend importModel(uri): Result<LocalModel>,
+     *     setActiveModel(path), deleteModel(path): Boolean
+     *   LocalGgufPreferences(context): var activeModelPath: String?,
+     *     var contextSize/temperature/maxTokens (clamped)
+     *   LocalGgufBridge(context, store, prefs): RuntimeBridge
+     * UI model ids are the model file paths.
+     */
+    private val localGgufPreferences = LocalGgufPreferences(application)
+    private val localModelStore = LocalModelStore(application, localGgufPreferences)
+    private val localRuntime = LocalGgufBridge(application, localModelStore, localGgufPreferences)
+    private val agentRegistry = AgentRegistry.builtIns(
+        opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime, localRuntime,
+    ) {
+        runCatching { localModelStore.listModels().isNotEmpty() }.getOrDefault(false)
+    }
     private fun activeRuntime(): com.jarves.mh.runtime.RuntimeBridge = agentRegistry.require(_state.value.agentKind).runtime
     private val providerApi = ProviderApiClient(application)
     private fun appUpdater(): AppUpdater = AppUpdater(
@@ -552,6 +596,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             antigravityModel = preferences.antigravityModel,
             antigravityModels = preferences.antigravityModels,
             antigravityEffort = preferences.antigravityEffort,
+            localGguf = localGgufSnapshot(),
             themeMode = runCatching { com.jarves.mh.ui.theme.AppThemeMode.valueOf(preferences.themeMode.uppercase()) }
                 .getOrDefault(com.jarves.mh.ui.theme.AppThemeMode.DARK),
             languageCode = preferences.languageCode,
@@ -646,6 +691,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { opencodeRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { dshRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
+        viewModelScope.launch { localRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch {
             antigravityAuthController.state.collect { auth ->
                 val previous = _state.value.antigravityAuth
@@ -2285,12 +2331,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { current ->
             current.copy(
                 installedDevStacks = if (installed) installer.installedStacks() else current.installedDevStacks,
-                installedAgentVersions = if (installed) installer.installedAgentVersions() else emptyMap(),
+                installedAgentVersions = if (installed) {
+                    installedAgentVersionsWithLocal()
+                } else {
+                    // Local GGUF has no Linux bundle; report it even without Core.
+                    current.localGguf.activeModel?.let {
+                        mapOf(AgentKind.LOCAL_GGUF to it.displayName)
+                    } ?: emptyMap()
+                },
             )
         }
         when {
+            // Import GGUF chats on-device: never force the Core/agent bundle
+            // download (or initializeExisting) just to enter the app.
+            _state.value.agentKind.isLocalGguf && !installed -> {
+                if (preferences.onboardingComplete) {
+                    _state.update {
+                        it.copy(startupStage = StartupStage.READY, startupProgress = 1f)
+                    }
+                    checkForAppUpdate()
+                } else {
+                    _state.update { it.copy(startupStage = StartupStage.SETUP_REQUIRED, startupProgress = 0f) }
+                }
+            }
             !installed && setupSnapshot.status == RuntimeSetupStatus.ERROR -> onSetupSnapshot(setupSnapshot)
             !installed -> _state.update { it.copy(startupStage = StartupStage.SETUP_REQUIRED, startupProgress = 0f) }
+            !preferences.onboardingComplete && _state.value.agentKind.isLocalGguf ->
+                finishLocalGgufOnboarding()
             !preferences.onboardingComplete -> {
                 preferences.runtimeSetupComplete = true
                 _state.update { it.copy(startupStage = StartupStage.MODEL_SETUP, startupProgress = 1f) }
@@ -2300,6 +2367,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startRuntimeSetup() {
+        // Local GGUF has nothing to download; entering the app is the setup.
+        if (_state.value.agentKind.isLocalGguf) {
+            finishLocalGgufOnboarding()
+            return
+        }
         if (state.value.startupStage == StartupStage.INSTALLING) return
         setupCompletionHandled = false
         _state.update {
@@ -2356,7 +2428,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 preferences.runtimeSetupComplete = true
                 viewModelScope.launch {
                     val (installedStacks, installedAgents) = withContext(Dispatchers.IO) {
-                        installer.installedStacks() to installer.installedAgentVersions()
+                        installer.installedStacks() to installedAgentVersionsWithLocal()
                     }
                     _state.update {
                         it.copy(
@@ -2440,7 +2512,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     startupStage = StartupStage.READY,
                     startupProgress = 1f,
                     installedDevStacks = installer.installedStacks(),
-                    installedAgentVersions = installer.installedAgentVersions(),
+                    installedAgentVersions = installedAgentVersionsWithLocal(),
                 )
             }
             autoPingApi()
@@ -2552,6 +2624,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun finishOnboarding(profile: ProviderProfile, secret: String) {
+        if (_state.value.agentKind.isLocalGguf) {
+            finishLocalGgufOnboarding()
+            return
+        }
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CUSTOM) {
             preferences.saveClaudeCustomHeaders(vault, profile)
         }
@@ -2574,6 +2650,153 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(onboardingComplete = true, startupStage = StartupStage.READY) }
     }
 
+    // ── Import GGUF (on-device local chat) ──────────────────────────────
+    // No runtime bundle, provider or API key is involved; state comes from
+    // LocalModelStore + LocalGgufPreferences (see contract note at the fields).
+
+    private fun localGgufSnapshot(
+        importing: Boolean = false,
+        message: String? = null,
+    ): LocalGgufUiState {
+        val stored = runCatching { localModelStore.listModels() }.getOrDefault(emptyList())
+        // No silent fallback: the bridge reads activeModelPath, so the UI must
+        // not show a model as active that was never actually selected.
+        val activeId = runCatching { localGgufPreferences.activeModelPath }.getOrNull()
+            ?.takeIf { path -> stored.any { it.path == path } }
+        val ram = runCatching {
+            val manager = getApplication<Application>()
+                .getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem
+        }.getOrDefault(0L)
+        return LocalGgufUiState(
+            models = stored.map { model ->
+                LocalGgufModelUi(model.path, model.displayName, model.sizeBytes, model.path == activeId)
+            },
+            activeModelId = activeId,
+            contextSize = runCatching { localGgufPreferences.contextSize }.getOrDefault(4096),
+            temperature = runCatching { localGgufPreferences.temperature }.getOrDefault(0.7f),
+            maxTokens = runCatching { localGgufPreferences.maxTokens }.getOrDefault(512),
+            importing = importing,
+            message = message,
+            deviceRamBytes = ram,
+        )
+    }
+
+    /** Installer versions plus the local agent when a model is imported. */
+    private fun installedAgentVersionsWithLocal(): Map<AgentKind, String> {
+        val installed = installer.installedAgentVersions()
+        val active = _state.value.localGguf.activeModel
+            ?: return installed - AgentKind.LOCAL_GGUF
+        return installed + (AgentKind.LOCAL_GGUF to active.displayName)
+    }
+
+    private fun publishLocalGguf(importing: Boolean = false, message: String? = null) {
+        val snapshot = localGgufSnapshot(importing, message)
+        val activeModel = snapshot.activeModel
+        _state.update { current ->
+            val versions = if (activeModel != null) {
+                current.installedAgentVersions +
+                    (AgentKind.LOCAL_GGUF to activeModel.displayName)
+            } else {
+                current.installedAgentVersions - AgentKind.LOCAL_GGUF
+            }
+            current.copy(localGguf = snapshot, installedAgentVersions = versions)
+        }
+    }
+
+    fun refreshLocalGgufModels() = publishLocalGguf(message = _state.value.localGguf.message)
+
+    /** Copies the picked .gguf into app storage (SAF Uri from AgentScreen). */
+    fun importLocalGgufModel(uri: Uri) {
+        if (_state.value.localGguf.importing) return
+        publishLocalGguf(importing = true)
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { localModelStore.importModel(uri) }
+            }.getOrElse { Result.failure(it) }
+            result.onSuccess { imported ->
+                // First import becomes active; later imports keep the choice.
+                if (localGgufPreferences.activeModelPath.isNullOrBlank()) {
+                    localModelStore.setActiveModel(imported.path)
+                }
+                publishLocalGguf(message = str(R.string.local_gguf_imported, imported.displayName))
+            }.onFailure { error ->
+                publishLocalGguf(
+                    message = str(
+                        R.string.local_gguf_import_failed,
+                        error.message?.take(200) ?: str(R.string.vm_unknown_error),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun selectLocalGgufModel(id: String) {
+        localModelStore.setActiveModel(id)
+        publishLocalGguf()
+    }
+
+    fun deleteLocalGgufModel(id: String) {
+        if (_state.value.isRunning && _state.value.agentKind.isLocalGguf) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
+            return
+        }
+        viewModelScope.launch {
+            val deleted = runCatching {
+                withContext(Dispatchers.IO) { localModelStore.deleteModel(id) }
+            }.getOrDefault(false)
+            // deleteModel clears the selection itself; promote the next
+            // imported model so chat keeps working without a manual pick.
+            if (deleted && localGgufPreferences.activeModelPath.isNullOrBlank()) {
+                runCatching { localModelStore.listModels().firstOrNull()?.path }
+                    .getOrNull()?.let(localModelStore::setActiveModel)
+            }
+            publishLocalGguf(
+                message = str(
+                    if (deleted) R.string.local_gguf_deleted else R.string.local_gguf_delete_failed,
+                ),
+            )
+        }
+    }
+
+    fun setLocalGgufContextSize(tokens: Int) {
+        localGgufPreferences.contextSize = tokens.coerceIn(512, 32768)
+        publishLocalGguf(message = _state.value.localGguf.message)
+    }
+
+    fun setLocalGgufTemperature(value: Float) {
+        localGgufPreferences.temperature = value.coerceIn(0f, 2f)
+        publishLocalGguf(message = _state.value.localGguf.message)
+    }
+
+    fun setLocalGgufMaxTokens(tokens: Int) {
+        localGgufPreferences.maxTokens = tokens.coerceIn(64, 8192)
+        publishLocalGguf(message = _state.value.localGguf.message)
+    }
+
+    /**
+     * Finishes first run for the local agent: nothing to download and no
+     * provider to configure. The model itself is imported from the Agent tab.
+     */
+    fun finishLocalGgufOnboarding() {
+        preferences.onboardingComplete = true
+        publishLocalGguf(message = _state.value.localGguf.message)
+        _state.update {
+            it.copy(
+                onboardingComplete = true,
+                startupStage = StartupStage.READY,
+                startupProgress = 1f,
+                startupError = null,
+                startupErrorIsOffline = false,
+                toastMessage = if (it.localGguf.activeModel == null) {
+                    str(R.string.local_gguf_no_model_selected)
+                } else {
+                    it.toastMessage
+                },
+            )
+        }
+    }
+
     /** Finishes first run without a provider so it can be configured later from Settings. */
     fun skipOnboarding() {
         preferences.onboardingComplete = true
@@ -2583,9 +2806,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Lets first-run users escape a provider/login failure without losing saved credentials. */
     fun chooseOnboardingAgent(kind: AgentKind) {
         selectAgent(kind)
+        if (kind.isLocalGguf) {
+            // No bundle/provider step for the local agent.
+            finishLocalGgufOnboarding()
+            return
+        }
         _state.update {
             it.copy(
-                startupStage = if (installer.isAgentInstalled(kind)) {
+                startupStage = if (agentRegistry.require(kind).isInstalled(installer)) {
                     StartupStage.MODEL_SETUP
                 } else {
                     StartupStage.SETUP_REQUIRED
@@ -2615,8 +2843,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         preferences.agentKind = kind.stableId
         if (selectingInitialAgent) preferences.primaryAgentKind = kind.stableId
         _state.update { current ->
-            preferences.saveProvider(current.provider, current.agentKind)
-            val provider = preferences.loadProvider(vault, kind)
+            // Local GGUF has no provider profile; keep the previous agent's
+            // profile untouched instead of persisting a dummy for it.
+            if (!current.agentKind.isLocalGguf) {
+                preferences.saveProvider(current.provider, current.agentKind)
+            }
+            val provider = if (kind.isLocalGguf) {
+                current.provider
+            } else {
+                preferences.loadProvider(vault, kind)
+            }
             current.copy(
                 agentKind = kind,
                 primaryAgentKind = if (selectingInitialAgent) kind else current.primaryAgentKind,
@@ -2636,7 +2872,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
             return
         }
-        if (installer.isAgentInstalled(kind)) {
+        // Driver check, not installer directly: local GGUF is "installed"
+        // when a model is imported and must never download a bundle.
+        if (kind.isLocalGguf || agentRegistry.require(kind).isInstalled(installer)) {
             selectAgent(kind)
             return
         }
@@ -2683,7 +2921,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _state.update { current ->
                 current.copy(
-                    installedAgentVersions = installer.installedAgentVersions(),
+                    installedAgentVersions = installedAgentVersionsWithLocal(),
                     agentInstalling = null,
                     agentProgress = 0f,
                     agentDownloadedBytes = null,
@@ -2768,7 +3006,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _state.update { current ->
                 current.copy(
-                    installedAgentVersions = installer.installedAgentVersions(),
+                    installedAgentVersions = installedAgentVersionsWithLocal(),
                     agentUpdates = if (result.isSuccess) current.agentUpdates - kind else current.agentUpdates,
                     agentUpdating = null,
                     agentUpdateMessage = result.fold(
@@ -3111,6 +3349,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Code (about a minute of heavy work on older phones), so it only runs when the user taps Test.
      */
     private fun autoPingApi() {
+        if (_state.value.agentKind.isLocalGguf) return
         val profile = _state.value.provider
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CLAUDE) return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY && installer.requiredAntigravityUpdate() != null) return
@@ -3118,6 +3357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pingApi() {
+        if (_state.value.agentKind.isLocalGguf) return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY) {
             testAntigravityConnection()
             return
@@ -5094,6 +5334,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(toastMessage = str(R.string.vm_dsh_claude_unsupported)) }
             return
         }
+        if (_state.value.agentKind.isLocalGguf && _state.value.localGguf.activeModel == null) {
+            _state.update { it.copy(toastMessage = str(R.string.local_gguf_no_model_selected)) }
+            return
+        }
         val attachments = state.value.pendingAttachments
         if (prompt.isBlank() && attachments.isEmpty()) return
         if (state.value.isRunning || state.value.androidBuildRunning) {
@@ -5234,7 +5478,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         touchProject(project.id)
         persistMessages()
         val history = state.value.messages // includes all messages up to now
-        val runtimePrompt = if (attachments.isEmpty()) requestText else buildString {
+        // Local chat cannot read files or use skills, so do not pretend the
+        // attachments are inspectable; send the plain prompt only.
+        val runtimePrompt = if (attachments.isEmpty() || _state.value.agentKind.isLocalGguf) {
+            requestText
+        } else buildString {
             appendLine(requestText)
             appendLine()
             appendLine("<attached_files>")
@@ -5251,8 +5499,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             project = project,
             prompt = runtimePrompt,
             history = history,
+            // Provider profile is a dummy for local GGUF; the bridge ignores it.
             provider = state.value.provider,
-            selectedSkill = selectedSkill,
+            selectedSkill = if (state.value.agentKind.isLocalGguf) null else selectedSkill,
         )
         viewModelScope.launch {
             activeRuntimeRequest?.let { request ->
@@ -5723,7 +5972,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun retryWithNextApiKey(event: RuntimeEvent.SessionFailed): Boolean {
         val current = _state.value
-        if (current.agentKind == AgentKind.ANTIGRAVITY) return false
+        if (current.agentKind == AgentKind.ANTIGRAVITY || current.agentKind.isLocalGguf) return false
         if (!current.isRunning || current.activeSessionId != event.sessionId) return false
         if (!isApiKeyFailure(event.reason)) return false
         val request = activeRuntimeRequest ?: return false

@@ -12,6 +12,8 @@ enum class AgentCapability {
     REASONING_EFFORT,
     RESUME,
     INTERACTIVE_APPROVALS,
+    /** On-device GGUF model import/settings instead of provider + API key. */
+    LOCAL_MODEL,
 }
 
 interface AgentDriver {
@@ -28,6 +30,26 @@ private class BuiltInAgentDriver(
     override val runtime: RuntimeBridge,
     override val capabilities: Set<AgentCapability>,
 ) : AgentDriver
+
+/**
+ * Local GGUF driver. There is no Linux agent bundle to download: "installed"
+ * means a model has been imported (native inference ships with the app), and
+ * install() is a no-op so setup flows never trigger a runtime download.
+ */
+private class LocalGgufAgentDriver(
+    override val runtime: RuntimeBridge,
+    private val hasImportedModel: () -> Boolean,
+) : AgentDriver {
+    override val kind: AgentKind = AgentKind.LOCAL_GGUF
+    override val capabilities: Set<AgentCapability> = setOf(AgentCapability.LOCAL_MODEL)
+    override fun isInstalled(installer: RuntimeInstaller): Boolean = hasImportedModel()
+    override suspend fun install(
+        installer: RuntimeInstaller,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+    ) {
+        onProgress(RuntimeInstallProgress("Import GGUF", 1f, event = RuntimeInstallEvent.COMPLETED))
+    }
+}
 
 /** Single selection point for agent runtimes. Adding an agent does not change existing bridges. */
 class AgentRegistry(drivers: List<AgentDriver>) {
@@ -47,6 +69,8 @@ class AgentRegistry(drivers: List<AgentDriver>) {
             claude: RuntimeBridge,
             deepSeek: RuntimeBridge,
             antigravity: RuntimeBridge,
+            local: RuntimeBridge,
+            localModelAvailable: () -> Boolean = { true },
         ) = AgentRegistry(
             listOf(
                 BuiltInAgentDriver(
@@ -92,6 +116,7 @@ class AgentRegistry(drivers: List<AgentDriver>) {
                         AgentCapability.RESUME,
                     ),
                 ),
+                LocalGgufAgentDriver(local, localModelAvailable),
             ),
         )
     }
