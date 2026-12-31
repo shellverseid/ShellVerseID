@@ -1118,10 +1118,10 @@ class RuntimeInstaller(private val context: Context) {
                 if (name.isNotBlank()) {
                     val target = safeChild(destination, name)
                     if (entry.isDirectory) {
-                        target.mkdirs()
+                        prepareArchiveTarget(target).mkdirs()
                     } else {
                         target.parentFile?.mkdirs()
-                        FileOutputStream(target).use { output -> zip.copyTo(output) }
+                        FileOutputStream(prepareArchiveTarget(target)).use { output -> zip.copyTo(output) }
                     }
                 }
                 zip.closeEntry()
@@ -1780,7 +1780,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                 val cleanName = entry.name.removePrefix("./")
                 val target = safeChild(destination, cleanName)
                 when {
-                    entry.isDirectory -> target.mkdirs()
+                    entry.isDirectory -> prepareArchiveTarget(target).mkdirs()
                     entry.isSymbolicLink -> {
                         target.parentFile?.mkdirs()
                         if (target.exists() || java.nio.file.Files.isSymbolicLink(target.toPath())) target.delete()
@@ -1789,15 +1789,16 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                     entry.isLink -> {
                         target.parentFile?.mkdirs()
                         val linkTarget = safeChild(destination, entry.linkName.removePrefix("./"))
-                        if (linkTarget.exists()) {
-                            linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
+                        val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+                        if (resolvedLink != null && resolvedLink.exists()) {
+                            resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
                         } else {
                             deferredLinks += target to linkTarget
                         }
                     }
                     entry.isFile -> {
                         target.parentFile?.mkdirs()
-                        FileOutputStream(target).use { output -> tar.copyTo(output) }
+                        FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
                         runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
                     }
                 }
@@ -1805,10 +1806,11 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             }
         }
         deferredLinks.forEach { (target, linkTarget) ->
-            require(linkTarget.isFile) { "Archive hard-link target is missing" }
+            val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+            require(resolvedLink != null && resolvedLink.isFile) { "Archive hard-link target is missing" }
             target.parentFile?.mkdirs()
-            linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
-            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(linkTarget.absolutePath).st_mode) }
+            resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
+            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(resolvedLink.absolutePath).st_mode) }
         }
     }
 
@@ -1823,7 +1825,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                 if (cleanName.isNotBlank()) {
                     val target = safeChild(destination, cleanName)
                     when {
-                        entry.isDirectory -> target.mkdirs()
+                        entry.isDirectory -> prepareArchiveTarget(target).mkdirs()
                         entry.isSymbolicLink -> {
                             target.parentFile?.mkdirs()
                             if (target.exists() || java.nio.file.Files.isSymbolicLink(target.toPath())) target.delete()
@@ -1832,15 +1834,16 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                         entry.isLink -> {
                             target.parentFile?.mkdirs()
                             val linkTarget = safeChild(destination, entry.linkName.removePrefix("./"))
-                            if (linkTarget.exists()) {
-                                linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
+                            val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+                            if (resolvedLink != null && resolvedLink.exists()) {
+                                resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
                             } else {
                                 deferredLinks += target to linkTarget
                             }
                         }
                         entry.isFile -> {
                             target.parentFile?.mkdirs()
-                            FileOutputStream(target).use { output -> tar.copyTo(output) }
+                            FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
                             runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
                         }
                     }
@@ -1849,10 +1852,11 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             }
         }
         deferredLinks.forEach { (target, linkTarget) ->
-            require(linkTarget.isFile) { "Archive hard-link target is missing" }
+            val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+            require(resolvedLink != null && resolvedLink.isFile) { "Archive hard-link target is missing" }
             target.parentFile?.mkdirs()
-            linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
-            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(linkTarget.absolutePath).st_mode) }
+            resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
+            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(resolvedLink.absolutePath).st_mode) }
         }
     }
 
@@ -1865,7 +1869,7 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                 if (relative.isNotBlank()) {
                     val target = safeChild(destination, relative)
                     when {
-                        entry.isDirectory -> target.mkdirs()
+                        entry.isDirectory -> prepareArchiveTarget(target).mkdirs()
                         entry.isSymbolicLink -> {
                             target.parentFile?.mkdirs()
                             if (target.exists() || java.nio.file.Files.isSymbolicLink(target.toPath())) target.delete()
@@ -1875,15 +1879,16 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
                             val relativeLink = entry.linkName.removePrefix("./").substringAfter('/', "")
                             val linkTarget = safeChild(destination, relativeLink)
                             target.parentFile?.mkdirs()
-                            if (linkTarget.exists()) {
-                                linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
+                            val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+                            if (resolvedLink != null && resolvedLink.exists()) {
+                                resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
                             } else {
                                 deferredLinks += target to linkTarget
                             }
                         }
                         entry.isFile -> {
                             target.parentFile?.mkdirs()
-                            FileOutputStream(target).use { output -> tar.copyTo(output) }
+                            FileOutputStream(prepareArchiveTarget(target)).use { output -> tar.copyTo(output) }
                             runCatching { Os.chmod(target.absolutePath, entry.mode and 0b111111111) }
                         }
                     }
@@ -1892,21 +1897,15 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
             }
         }
         deferredLinks.forEach { (target, linkTarget) ->
-            require(linkTarget.isFile) { "Node.js archive hard-link target is missing" }
+            val resolvedLink = resolveArchiveLinkTarget(destination, linkTarget)
+            require(resolvedLink != null && resolvedLink.isFile) { "Node.js archive hard-link target is missing" }
             target.parentFile?.mkdirs()
-            linkTarget.inputStream().use { input -> FileOutputStream(target).use { input.copyTo(it) } }
-            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(linkTarget.absolutePath).st_mode) }
+            resolvedLink.inputStream().use { input -> FileOutputStream(prepareArchiveTarget(target)).use { input.copyTo(it) } }
+            runCatching { Os.chmod(target.absolutePath, android.system.Os.stat(resolvedLink.absolutePath).st_mode) }
         }
     }
 
-    private fun safeChild(root: File, relative: String): File {
-        require(relative.isNotBlank() && !relative.startsWith('/')) { "Unsafe archive path" }
-        val file = File(root, relative)
-        val rootPath = root.canonicalFile.toPath()
-        val parentPath = (file.parentFile ?: root).canonicalFile.toPath()
-        require(parentPath.startsWith(rootPath)) { "Archive path escapes runtime" }
-        return file
-    }
+    private fun safeChild(root: File, relative: String): File = safeArchiveChild(root, relative)
 
     private suspend fun downloadVerified(
         url: String,
