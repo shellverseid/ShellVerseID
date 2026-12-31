@@ -56,6 +56,16 @@ jobs:
           MH_UPLOAD_KEY_PASSWORD: ${{ secrets.MH_UPLOAD_KEY_PASSWORD }}
         run: ./gradlew assembleOnlineRelease --stacktrace
 
+      - name: Build debug APK (no minify, for crash diagnosis)
+        run: ./gradlew assembleOnlineDebug --stacktrace
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shellverseid-debug-apk
+          path: app/build/outputs/apk/online/debug/*.apk
+          if-no-files-found: error
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
