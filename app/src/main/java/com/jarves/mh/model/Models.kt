@@ -1,5 +1,6 @@
 package com.jarves.mh.model
 
+import java.security.MessageDigest
 import java.time.Instant
 import java.text.Normalizer
 import java.util.Locale
@@ -206,6 +207,47 @@ data class ProviderProfile(
             .filter(String::isNotBlank)
             .distinct()
 }
+
+/**
+ * Canonical form of a provider base URL for credential binding: scheme and
+ * host lowercased, default ports and trailing slashes removed. Path case is
+ * preserved because some gateways route case-sensitively.
+ */
+fun normalizedProviderBaseUrl(kind: ProviderKind, baseUrl: String): String {
+    val raw = (if (kind.fixedBaseUrl) kind.defaultBaseUrl else baseUrl).trim().trimEnd('/')
+    if (raw.isBlank()) return ""
+    val schemeEnd = raw.indexOf("://")
+    if (schemeEnd < 0) return raw.lowercase(Locale.ROOT)
+    val scheme = raw.substring(0, schemeEnd).lowercase(Locale.ROOT)
+    val rest = raw.substring(schemeEnd + 3)
+    val pathStart = rest.indexOf('/')
+    val authority = if (pathStart < 0) rest else rest.substring(0, pathStart)
+    val path = if (pathStart < 0) "" else rest.substring(pathStart).trimEnd('/')
+    val hostPort = authority.substringAfterLast('@')
+    val host = hostPort.substringBefore(':').lowercase(Locale.ROOT)
+    val port = hostPort.substringAfter(':', "")
+    val isDefaultPort = (scheme == "https" && port == "443") || (scheme == "http" && port == "80")
+    val authorityOut = if (port.isBlank() || isDefaultPort) host else "$host:$port"
+    return "$scheme://$authorityOut$path"
+}
+
+/**
+ * Vault scope for a provider's API keys. Keys are bound to the exact base URL
+ * they were saved for, so editing the endpoint can never send a key saved for
+ * one host to another. Fixed-URL providers keep the plain kind scope, which
+ * also keeps their previously saved keys working. Keys saved before this
+ * binding existed under the plain kind scope are deliberately not picked up
+ * for editable-URL providers; the user re-enters the key once per endpoint.
+ */
+fun apiKeyVaultId(kind: ProviderKind, baseUrl: String): String {
+    val normalized = normalizedProviderBaseUrl(kind, baseUrl)
+    if (kind.fixedBaseUrl || normalized.isBlank()) return kind.name
+    val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+    val suffix = digest.take(8).joinToString("") { "%02x".format(it) }
+    return "${kind.name}@$suffix"
+}
+
+val ProviderProfile.apiKeyVaultId: String get() = apiKeyVaultId(kind, baseUrl)
 
 /** Parses the same newline-delimited HTTP header format that Claude Code accepts. */
 internal fun parseCustomProviderHeaders(text: String): Map<String, String>? {

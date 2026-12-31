@@ -11,6 +11,7 @@ import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
+import com.jarves.mh.model.apiKeyVaultId
 import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.projectSlug
 import com.jarves.mh.model.providersForAgent
@@ -288,7 +289,7 @@ class AppPreferences(private val context: Context) {
         // as unconfigured so DeepSeek opens on its own official provider.
         val legacyClaudeDefaultInDeepSeek = agent == AgentKind.DEEPSEEK_HARNESS &&
             storedKind == ProviderKind.ANTHROPIC &&
-            !vault.contains(ProviderKind.ANTHROPIC.name) &&
+            !vault.contains(apiKeyVaultId(ProviderKind.ANTHROPIC, storedBaseUrl)) &&
             storedBaseUrl == ProviderKind.ANTHROPIC.defaultBaseUrl &&
             storedModel == ProviderKind.ANTHROPIC.defaultModel
         val kind = when {
@@ -330,7 +331,7 @@ class AppPreferences(private val context: Context) {
                 ""
             },
             model = model,
-            hasSecret = vault.contains(kind.name),
+            hasSecret = vault.contains(apiKeyVaultId(kind, baseUrl)),
             dshApi = if (useStoredValues) {
                 preferences.getString("${sourcePrefix}dsh_api", defaultDshApiForProvider(kind))
                     ?: defaultDshApiForProvider(kind)

@@ -45,6 +45,7 @@ import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
 import com.jarves.mh.model.projectSlug
 import com.jarves.mh.model.generateQuickChatIdentity
+import com.jarves.mh.model.apiKeyVaultId
 import com.jarves.mh.model.providerProtocolForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.ModelDiscoveryResult
@@ -433,8 +434,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val vault = ApiKeyVault(application)
     private val preferences = AppPreferences(application)
-    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
-    private val dshRuntime = DshRuntimeBridge(application) { profile -> vault.get(profile.kind.name) }
+    private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.apiKeyVaultId) }
+    private val dshRuntime = DshRuntimeBridge(application) { profile -> vault.get(profile.apiKeyVaultId) }
     private val installer = RuntimeInstaller(application)
     private val workspaceGit = WorkspaceGit(installer, application.cacheDir)
     private var workspaceGitRefresh = 0L
@@ -512,7 +513,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             agentKind = initialAgentKind,
             primaryAgentKind = initialPrimaryAgentKind,
             provider = preferences.loadProvider(vault, initialAgentKind),
-            activeApiKeyName = vault.list(preferences.loadProvider(vault, initialAgentKind).kind.name)
+            activeApiKeyName = vault.list(preferences.loadProvider(vault, initialAgentKind).apiKeyVaultId)
                 .firstOrNull(ApiKeyInfo::isActive)?.name,
             antigravityAuth = AntigravityAuthState(
                 status = if (preferences.antigravitySignedIn) AntigravityAuthStatus.SIGNED_IN else AntigravityAuthStatus.SIGNED_OUT,
@@ -671,7 +672,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 model = TEST_OPENROUTER_MODEL,
                 hasSecret = true,
             )
-            vault.put(ProviderKind.CUSTOM.name, BuildConfig.TEST_OPENROUTER_API_KEY)
+            vault.put(testProvider.apiKeyVaultId, BuildConfig.TEST_OPENROUTER_API_KEY)
             preferences.saveProvider(testProvider, _state.value.agentKind)
             preferences.testProviderDefaultsVersion = TEST_PROVIDER_DEFAULTS_VERSION
             _state.update { it.copy(provider = testProvider) }
@@ -2142,32 +2143,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(initialLanguageSelected = false) }
     }
 
-    fun getSavedApiKey(kind: ProviderKind): String = vault.get(kind.name).orEmpty()
+    fun getSavedApiKey(kind: ProviderKind, baseUrl: String): String =
+        vault.get(apiKeyVaultId(kind, baseUrl)).orEmpty()
 
-    fun getSavedApiKeys(kind: ProviderKind): List<ApiKeyInfo> = vault.list(kind.name)
+    fun getSavedApiKeys(kind: ProviderKind, baseUrl: String): List<ApiKeyInfo> =
+        vault.list(apiKeyVaultId(kind, baseUrl))
 
-    fun addApiKey(kind: ProviderKind, name: String, secret: String): List<ApiKeyInfo> {
-        vault.add(kind.name, name, secret)
-        val keys = vault.list(kind.name)
+    fun addApiKey(kind: ProviderKind, baseUrl: String, name: String, secret: String): List<ApiKeyInfo> {
+        val scope = apiKeyVaultId(kind, baseUrl)
+        vault.add(scope, name, secret)
+        val keys = vault.list(scope)
         refreshActiveApiKey(kind)
         return keys
     }
 
-    fun activateApiKey(kind: ProviderKind, keyId: String): List<ApiKeyInfo> {
-        vault.activate(kind.name, keyId)
+    fun activateApiKey(kind: ProviderKind, baseUrl: String, keyId: String): List<ApiKeyInfo> {
+        val scope = apiKeyVaultId(kind, baseUrl)
+        vault.activate(scope, keyId)
         refreshActiveApiKey(kind)
-        return vault.list(kind.name)
+        return vault.list(scope)
     }
 
-    fun removeApiKey(kind: ProviderKind, keyId: String): List<ApiKeyInfo> {
-        vault.remove(kind.name, keyId)
+    fun removeApiKey(kind: ProviderKind, baseUrl: String, keyId: String): List<ApiKeyInfo> {
+        val scope = apiKeyVaultId(kind, baseUrl)
+        vault.remove(scope, keyId)
         refreshActiveApiKey(kind)
-        return vault.list(kind.name)
+        return vault.list(scope)
     }
 
     private fun refreshActiveApiKey(kind: ProviderKind) {
         if (_state.value.provider.kind != kind) return
-        val keys = vault.list(kind.name)
+        val keys = vault.list(_state.value.provider.apiKeyVaultId)
         _state.update { current ->
             current.copy(
                 activeApiKeyName = keys.firstOrNull(ApiKeyInfo::isActive)?.name,
@@ -2490,9 +2496,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CUSTOM) {
             preferences.saveClaudeCustomHeaders(vault, profile)
         }
-        vault.put(profile.kind.name, secret)
+        vault.put(profile.apiKeyVaultId, secret)
         val saved = profile.copy(
-            hasSecret = secret.isNotBlank() || vault.contains(profile.kind.name),
+            hasSecret = secret.isNotBlank() || vault.contains(profile.apiKeyVaultId),
         )
         preferences.saveProvider(saved, _state.value.agentKind)
         preferences.onboardingComplete = true
@@ -2556,7 +2562,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 agentKind = kind,
                 primaryAgentKind = if (selectingInitialAgent) kind else current.primaryAgentKind,
                 provider = provider,
-                activeApiKeyName = vault.list(provider.kind.name).firstOrNull(ApiKeyInfo::isActive)?.name,
+                activeApiKeyName = vault.list(provider.apiKeyVaultId).firstOrNull(ApiKeyInfo::isActive)?.name,
                 // Ping results belong to the previous agent; never leak them across.
                 apiPingStatus = ApiPingStatus.IDLE,
                 apiPingMessage = null,
@@ -3013,7 +3019,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun discoverModels(profile: ProviderProfile, secret: String): ModelDiscoveryResult {
-        val key = secret.ifBlank { vault.get(profile.kind.name).orEmpty() }
+        val key = secret.ifBlank { vault.get(profile.apiKeyVaultId).orEmpty() }
         val headers = com.jarves.mh.model.parseCustomProviderHeaders(profile.customHeaders)
             ?: return ModelDiscoveryResult.Failure(str(R.string.provider_custom_headers_invalid))
         return providerApi.discoverModels(
@@ -3026,7 +3032,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         secret: String,
         models: List<com.jarves.mh.network.DiscoveredModel>,
     ): ConnectionValidation {
-        val key = secret.ifBlank { vault.get(profile.kind.name).orEmpty() }
+        val key = secret.ifBlank { vault.get(profile.apiKeyVaultId).orEmpty() }
         val headers = com.jarves.mh.model.parseCustomProviderHeaders(profile.customHeaders)
             ?: return ConnectionValidation.Failure(str(R.string.provider_custom_headers_invalid))
         return providerApi.validate(
@@ -3066,7 +3072,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.apiPingStatus == ApiPingStatus.PINGING) return
         _state.update { it.copy(apiPingStatus = ApiPingStatus.PINGING, apiPingMessage = str(R.string.vm_ping_sending)) }
         viewModelScope.launch {
-            val key = vault.get(profile.kind.name).orEmpty()
+            val key = vault.get(profile.apiKeyVaultId).orEmpty()
             val result = providerApi.validate(
                 profile.resolvedBaseUrl,
                 profile.model,
@@ -5502,11 +5508,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!current.isRunning || current.activeSessionId != event.sessionId) return false
         if (!isApiKeyFailure(event.reason)) return false
         val request = activeRuntimeRequest ?: return false
-        val credentials = vault.credentials(request.provider.kind.name)
+        val credentials = vault.credentials(request.provider.apiKeyVaultId)
         val active = credentials.firstOrNull { it.isActive } ?: return false
         failedApiKeyIds += active.id
         val next = credentials.firstOrNull { it.id !in failedApiKeyIds } ?: return false
-        if (!vault.activate(request.provider.kind.name, next.id)) return false
+        if (!vault.activate(request.provider.apiKeyVaultId, next.id)) return false
         _state.update {
             it.copy(
                 activeSessionId = null,

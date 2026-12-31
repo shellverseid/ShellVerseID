@@ -105,6 +105,7 @@ import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.inferredDshApiForUrl
 import com.jarves.mh.model.normalizedGatewayApi
+import com.jarves.mh.model.normalizedProviderBaseUrl
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.DiscoveredModel
@@ -211,11 +212,11 @@ fun AgentScreen(
     onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
     onPing: () -> Unit,
-    getSavedApiKey: (ProviderKind) -> String,
-    getSavedApiKeys: (ProviderKind) -> List<ApiKeyInfo>,
-    onAddApiKey: (ProviderKind, String, String) -> List<ApiKeyInfo>,
-    onActivateApiKey: (ProviderKind, String) -> List<ApiKeyInfo>,
-    onRemoveApiKey: (ProviderKind, String) -> List<ApiKeyInfo>,
+    getSavedApiKey: (ProviderKind, String) -> String,
+    getSavedApiKeys: (ProviderKind, String) -> List<ApiKeyInfo>,
+    onAddApiKey: (ProviderKind, String, String, String) -> List<ApiKeyInfo>,
+    onActivateApiKey: (ProviderKind, String, String) -> List<ApiKeyInfo>,
+    onRemoveApiKey: (ProviderKind, String, String) -> List<ApiKeyInfo>,
     onSelectAgent: (AgentKind) -> Unit = {},
     onInstallAgent: (AgentKind) -> Unit = {},
     onCheckAgentUpdates: () -> Unit = {},
@@ -256,9 +257,15 @@ fun AgentScreen(
         mutableStateOf(state.provider.openRouterAllowFallbacks)
     }
     var customHeaders by remember(state.provider.customHeaders) { mutableStateOf(state.provider.customHeaders) }
-    var apiKey by rememberSaveable(selectedKind) { mutableStateOf(getSavedApiKey(selectedKind)) }
-    var savedKeys by remember(selectedKind, state.activeApiKeyName) {
-        mutableStateOf(getSavedApiKeys(selectedKind))
+    // Keys are bound to the base URL they were saved for: editing the endpoint
+    // reloads the key field for the new endpoint instead of carrying the old
+    // endpoint's key across (which would send it to the wrong host).
+    val keyBaseUrl = if (selectedKind.fixedBaseUrl) selectedKind.defaultBaseUrl else baseUrl
+    var apiKey by rememberSaveable(selectedKind, normalizedProviderBaseUrl(selectedKind, baseUrl)) {
+        mutableStateOf(getSavedApiKey(selectedKind, keyBaseUrl))
+    }
+    var savedKeys by remember(selectedKind, keyBaseUrl, state.activeApiKeyName) {
+        mutableStateOf(getSavedApiKeys(selectedKind, keyBaseUrl))
     }
     var newKeyName by rememberSaveable(selectedKind) { mutableStateOf("") }
     var newApiKey by rememberSaveable(selectedKind) { mutableStateOf("") }
@@ -354,8 +361,8 @@ fun AgentScreen(
                     models = result.models
                     if (apiKey.isBlank() && newApiKey.isNotBlank()) {
                         val keyName = newKeyName.trim().ifBlank { context.getString(R.string.st_key_default_name, context.getString(kind.titleRes())) }
-                        savedKeys = onAddApiKey(kind, keyName, newApiKey.trim())
-                        apiKey = getSavedApiKey(kind)
+                        savedKeys = onAddApiKey(kind, url, keyName, newApiKey.trim())
+                        apiKey = getSavedApiKey(kind, url)
                         newKeyName = ""
                         newApiKey = ""
                         newKeyVisible = false
@@ -1136,22 +1143,22 @@ fun AgentScreen(
                         onNewApiKey = { newApiKey = it },
                         onToggleNewKey = { newKeyVisible = !newKeyVisible },
                         onAddKey = {
-                            savedKeys = onAddApiKey(selectedKind, newKeyName, newApiKey.trim())
+                            savedKeys = onAddApiKey(selectedKind, keyBaseUrl, newKeyName, newApiKey.trim())
                             newKeyName = ""
                             newApiKey = ""
-                            apiKey = getSavedApiKey(selectedKind)
+                            apiKey = getSavedApiKey(selectedKind, keyBaseUrl)
                             status = context.getString(R.string.st_api_key_added_for, context.getString(selectedKind.titleRes()))
                             statusOk = true
                         },
                         onActivateKey = { keyId ->
-                            savedKeys = onActivateApiKey(selectedKind, keyId)
-                            apiKey = getSavedApiKey(selectedKind)
+                            savedKeys = onActivateApiKey(selectedKind, keyBaseUrl, keyId)
+                            apiKey = getSavedApiKey(selectedKind, keyBaseUrl)
                             status = context.getString(R.string.st_active_key_changed_for, context.getString(selectedKind.titleRes()))
                             statusOk = true
                         },
                         onRemoveKey = { keyId ->
-                            savedKeys = onRemoveApiKey(selectedKind, keyId)
-                            apiKey = getSavedApiKey(selectedKind)
+                            savedKeys = onRemoveApiKey(selectedKind, keyBaseUrl, keyId)
+                            apiKey = getSavedApiKey(selectedKind, keyBaseUrl)
                             keyConnectionStatuses = keyConnectionStatuses - keyId
                             status = context.getString(R.string.st_api_key_removed_from, context.getString(selectedKind.titleRes()))
                             statusOk = true
