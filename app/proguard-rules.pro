@@ -12,3 +12,4 @@
 -keep class org.apache.commons.compress.compressors.zstandard.** { *; }
 -keep class org.apache.commons.compress.archivers.tar.** { *; }
 -keep class org.yaml.snakeyaml.** { *; }
+-dontwarn java.beans.**
