@@ -165,6 +165,8 @@
     <string name="vm_files_more">+%1$d more</string>
     <string name="vm_preview_ready">Preview ready</string>
     <string name="vm_key_switched_toast">%1$s failed. Switched to %2$s.</string>
+    <string name="vm_key_switched_no_rerun_toast">%1$s failed after work had started. Switched to %2$s for the next prompt; this prompt was not re-run.</string>
+    <string name="vm_key_switched_no_rerun">Using %1$s from the next prompt. This prompt was not re-run because work had already started.</string>
     <string name="vm_api_key_switched">API key switched</string>
     <string name="vm_using_key">Using %1$s</string>
     <string name="vm_task_interrupted">Task interrupted</string>

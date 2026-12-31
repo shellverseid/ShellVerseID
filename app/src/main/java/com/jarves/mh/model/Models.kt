@@ -439,6 +439,48 @@ sealed interface RuntimeEvent {
     data class SessionFailed(override val sessionId: String, val reason: String) : RuntimeEvent
 }
 
+/**
+ * True when a session has visibly started working: assistant text, any tool
+ * activity, file changes, or a preview. Re-running the whole prompt after
+ * this point could repeat edits and commands, so API-key failover must not
+ * restart the session once this is true. Reasoning alone has no side
+ * effects and does not count.
+ */
+fun runtimeEventImpliesProgress(event: RuntimeEvent): Boolean = when (event) {
+    is RuntimeEvent.AssistantDelta -> event.text.isNotBlank()
+    is RuntimeEvent.ToolStarted,
+    is RuntimeEvent.ToolProgress,
+    is RuntimeEvent.ToolRequested,
+    is RuntimeEvent.ToolApproved,
+    is RuntimeEvent.ToolCompleted,
+    is RuntimeEvent.FilesChanged,
+    is RuntimeEvent.PreviewStarted -> true
+    else -> false
+}
+
+/**
+ * Narrow API-key failure detection for key failover. Bare words like
+ * "expired", "quota", or "authentication" also appear in unrelated errors
+ * (and in assistant text about other systems), so only concrete credential
+ * rejections and HTTP auth/rate-limit statuses count.
+ */
+fun isApiKeyFailureReason(reason: String): Boolean {
+    val value = reason.lowercase(Locale.ROOT)
+    if (Regex("""\bhttp\s*(401|403|429)\b""").containsMatchIn(value)) return true
+    if (Regex("""\b(401|403|429)\b.*\b(unauthorized|forbidden|too many requests)\b""").containsMatchIn(value)) return true
+    val markers = listOf(
+        "invalid api key", "api key is invalid", "api key invalid",
+        "rejected the saved api key", "api key was rejected", "api key rejected",
+        "no api key", "api key is missing", "missing api key",
+        "api key expired", "api key has expired", "key expired", "key revoked",
+        "user not found", "unauthorized", "authentication failed",
+        "authentication error", "invalid authentication", "invalid credentials",
+        "rate limit", "rate-limit", "quota exceeded", "insufficient quota",
+        "out of credits", "insufficient credits", "insufficient balance",
+    )
+    return markers.any { it in value }
+}
+
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val fromUser: Boolean,

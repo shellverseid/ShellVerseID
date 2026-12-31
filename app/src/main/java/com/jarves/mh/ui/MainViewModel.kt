@@ -46,6 +46,8 @@ import com.jarves.mh.model.WorkspaceEntry
 import com.jarves.mh.model.projectSlug
 import com.jarves.mh.model.generateQuickChatIdentity
 import com.jarves.mh.model.apiKeyVaultId
+import com.jarves.mh.model.isApiKeyFailureReason
+import com.jarves.mh.model.runtimeEventImpliesProgress
 import com.jarves.mh.model.providerProtocolForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.ModelDiscoveryResult
@@ -477,6 +479,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var githubAuthJob: kotlinx.coroutines.Job? = null
     @Volatile private var lastOpenedAntigravityAuthUrl: String? = null
     private var activeRuntimeRequest: RuntimeRetryRequest? = null
+    // True once the running session produced text, tool activity, or file
+    // changes. After that, API-key failover must not re-run the whole prompt.
+    @Volatile private var activeSessionMadeProgress: Boolean = false
     private val pendingFollowUps = java.util.ArrayDeque<QueuedFollowUp>()
     @Volatile private var steeringToFollowUp: Boolean = false
     private val failedApiKeyIds = mutableSetOf<String>()
@@ -5042,6 +5047,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appendLine("</attached_files>")
         }
         failedApiKeyIds.clear()
+        activeSessionMadeProgress = false
         activeRuntimeRequest = RuntimeRetryRequest(
             runtime = activeRuntime(),
             project = project,
@@ -5257,6 +5263,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Only a confirmed sign-in failure clears the saved account; quota or model
             // errors that merely mention authentication no longer sign the user out (#95).
             antigravityAuthController.invalidateSession(event.reason)
+        }
+        if (runtimeEventImpliesProgress(event) &&
+            (_state.value.activeSessionId == null || _state.value.activeSessionId == event.sessionId)
+        ) {
+            activeSessionMadeProgress = true
         }
         if (event is RuntimeEvent.SessionFailed && retryWithNextApiKey(event)) return
         _state.update { current ->
@@ -5513,6 +5524,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         failedApiKeyIds += active.id
         val next = credentials.firstOrNull { it.id !in failedApiKeyIds } ?: return false
         if (!vault.activate(request.provider.apiKeyVaultId, next.id)) return false
+        if (activeSessionMadeProgress) {
+            // The session already produced text, tool calls, or file changes
+            // before the key failed. Re-running the whole prompt could repeat
+            // edits and commands, so only switch the key for the next prompt
+            // and let the normal failure path report what happened.
+            _state.update {
+                it.copy(
+                    activeApiKeyName = next.name,
+                    toastMessage = str(R.string.vm_key_switched_no_rerun_toast, active.name, next.name),
+                    liveProcess = it.liveProcess + ActivityItem(
+                        str(R.string.vm_api_key_switched),
+                        str(R.string.vm_key_switched_no_rerun, next.name),
+                        true,
+                    ),
+                )
+            }
+            return false
+        }
+        activeSessionMadeProgress = false
         _state.update {
             it.copy(
                 activeSessionId = null,
@@ -5581,12 +5611,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun isApiKeyFailure(reason: String): Boolean {
-        val value = reason.lowercase()
-        return "api key" in value || "authentication" in value || "user not found" in value ||
-            "http 401" in value || "http 403" in value || "http 429" in value ||
-            "expired" in value || "quota" in value || "rate limit" in value
-    }
+    private fun isApiKeyFailure(reason: String): Boolean = isApiKeyFailureReason(reason)
 
     private fun touchProject(projectId: String) {
         val now = System.currentTimeMillis()
