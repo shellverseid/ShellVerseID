@@ -165,10 +165,22 @@ class DshRuntimeBridge(
                     process = process,
                     sessionId = sessionId,
                     route = route,
-                    model = provider.model.ifBlank { route.defaultModel },
+                    model = openCodeModelId(provider.model.ifBlank { route.defaultModel }),
                     guestWorkspacePath = guestWorkspacePath,
                     prompt = attemptPrompt,
                 )
+                runCatching {
+                    val raw = (process as? NativeSpawnProcess)?.outputFile
+                    if (raw != null && raw.isFile) {
+                        val bytes = raw.readBytes()
+                        val tail = if (bytes.size > 512 * 1024) {
+                            bytes.copyOfRange(bytes.size - 512 * 1024, bytes.size)
+                        } else {
+                            bytes
+                        }
+                        File(workspace, ".shellverse-dsh.log").writeBytes(tail)
+                    }
+                }
                 exit = process.waitFor()
                 Log.d("DshBridge", "SDK process exited with code $exit")
                 // dsh sometimes exits in the middle of a long task without a turn end or an
@@ -277,6 +289,7 @@ class DshRuntimeBridge(
         var inputClosed = false
         var discardingOversizedLine = false
         var failure = ""
+        var lastActivityAt = android.os.SystemClock.elapsedRealtime()
         val diagnosticLines = ArrayDeque<String>()
 
         fun send(method: String, id: Int, params: JSONObject? = null) {
@@ -396,9 +409,29 @@ class DshRuntimeBridge(
             }
             val available = nativeProcess.outputFile.length() - outputOffset
             if (available <= 0) {
+                // A silent provider (rejected key, no balance, queued free
+                // tier) must surface as a stopped task with a message, not
+                // an endless Think.
+                if (process.isAlive && !shutdownSent &&
+                    android.os.SystemClock.elapsedRealtime() - lastActivityAt > DSH_IDLE_TIMEOUT_MS
+                ) {
+                    failure = buildString {
+                        append("DeepSeek Harness produced no output for ")
+                        append(DSH_IDLE_TIMEOUT_MS / 60_000)
+                        append(" minutes, so the task was stopped. ")
+                        append("Check the provider, model, and API key balance in Settings.")
+                        diagnosticLines.lastOrNull()?.let {
+                            append(" Last log line: ").append(it.take(300))
+                        }
+                    }
+                    closeInput()
+                    process.destroy()
+                    break
+                }
                 delay(50)
                 continue
             }
+            lastActivityAt = android.os.SystemClock.elapsedRealtime()
             val bytes = ByteArray(minOf(available, 16L * 1024).toInt())
             val count = RandomAccessFile(nativeProcess.outputFile, "r").use { file ->
                 file.seek(outputOffset)
@@ -763,6 +796,7 @@ class DshRuntimeBridge(
         private const val SDK_PROMPT_ID = 2
         private const val SDK_SHUTDOWN_ID = 3
         private const val SDK_SHUTDOWN_TIMEOUT_MS = 3_000L
+        private const val DSH_IDLE_TIMEOUT_MS = 4 * 60_000L
     }
 }
 
@@ -828,7 +862,7 @@ internal fun withOpenCodeGoSession(
 
 /** Pure settings.yaml body so the dsh contract can be tested without a rootfs. */
 internal fun buildDshSettings(route: DshRoute, provider: ProviderProfile): String {
-    val model = provider.model.ifBlank { route.defaultModel }
+    val model = openCodeModelId(provider.model.ifBlank { route.defaultModel })
     return buildString {
         appendLine("agent-default-model:")
         appendLine("  provider: ${route.name}")
@@ -861,7 +895,7 @@ private fun dshYamlQuote(value: String): String = "'${value.replace("'", "''")}'
 
 internal object DshRouteMapper {
     fun forProfile(profile: ProviderProfile): DshRoute {
-        val model = profile.model.ifBlank { profile.kind.defaultModel }
+        val model = openCodeModelId(profile.model.ifBlank { profile.kind.defaultModel })
         return when (profile.kind) {
             ProviderKind.DEEPSEEK -> DshRoute(
                 name = "deepseek-official",

@@ -125,7 +125,7 @@ class ProviderApiClient(private val context: Context? = null) {
         // Gateways may need to cold-start a model before returning the first token.
         // A ten-second validation timeout produced false "network" failures even
         // though discovery and the endpoint itself were healthy.
-        val response = request(endpoint, "POST", apiKey, body, protocol, readTimeoutMs = 45_000, customHeaders = customHeaders)
+        val response = request(endpoint, "POST", apiKey, body, protocol, readTimeoutMs = 90_000, customHeaders = customHeaders)
         when {
             response.code in 200..299 && isPlausibleCompletionBody(response.body) ->
                 ConnectionValidation.Success(text(R.string.rt_api_connection_verified, "Connection verified."))

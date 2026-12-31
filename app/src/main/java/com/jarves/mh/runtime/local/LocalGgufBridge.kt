@@ -146,24 +146,51 @@ class LocalGgufBridge(
         // The native callback runs on this thread and cannot suspend, so
         // deltas go through tryEmit; anything that does not fit the buffer
         // is coalesced into the next piece instead of being dropped.
-        val pending = StringBuilder()
-        val callback = object : LlamaNative.TokenCallback {
-            override fun onToken(text: String): Boolean {
-                if (text.isNotEmpty()) {
-                    pending.append(text)
-                    if (eventBus.tryEmit(RuntimeEvent.AssistantDelta(sessionId, pending.toString()))) {
-                        pending.setLength(0)
+        // Reasoning models wrap their chain of thought in <think>...</think>.
+        // Route that part to the reasoning block instead of the answer bubble.
+        val splitter = ThinkSplitter()
+        val pendingAnswer = StringBuilder()
+        var reasoningBlockStarted = false
+        fun emitPieces(pieces: List<ThinkPiece>) {
+            for (piece in pieces) {
+                when (piece) {
+                    is ThinkPiece.Reasoning -> {
+                        eventBus.tryEmit(
+                            RuntimeEvent.ReasoningSummary(
+                                sessionId = sessionId,
+                                summary = piece.cumulative,
+                                blockId = 1L,
+                                startsNewBlock = !reasoningBlockStarted,
+                                isFinal = piece.isFinal,
+                            ),
+                        )
+                        reasoningBlockStarted = true
+                    }
+                    is ThinkPiece.Answer -> {
+                        pendingAnswer.append(piece.text)
+                        if (eventBus.tryEmit(
+                                RuntimeEvent.AssistantDelta(sessionId, pendingAnswer.toString()),
+                            )
+                        ) {
+                            pendingAnswer.setLength(0)
+                        }
                     }
                 }
+            }
+        }
+        val callback = object : LlamaNative.TokenCallback {
+            override fun onToken(text: String): Boolean {
+                if (text.isNotEmpty()) emitPieces(splitter.feed(text))
                 return !stopRequested
             }
         }
         val resultCode = runCatching {
             native.generate(handle, renderedPrompt, settings.maxTokens, settings.temperature, callback)
         }.getOrElse { -1 }
-        if (pending.isNotEmpty()) {
-            eventBus.emit(RuntimeEvent.AssistantDelta(sessionId, pending.toString()))
-            pending.setLength(0)
+        emitPieces(splitter.finish())
+        if (pendingAnswer.isNotEmpty()) {
+            eventBus.emit(RuntimeEvent.AssistantDelta(sessionId, pendingAnswer.toString()))
+            pendingAnswer.setLength(0)
         }
         when {
             stopRequested ->
@@ -273,7 +300,7 @@ class LocalGgufBridge(
             "You are a helpful assistant running locally on the user's device. " +
                 "Answer concisely and directly."
 
-        private const val MAX_THREADS = 8
+        private const val MAX_THREADS = 4
 
         /**
          * Character budget for conversation history, scaled with the context

@@ -124,6 +124,15 @@ class OpenCodeRuntimeBridge(
                 // sharing, config only from the file we just wrote.
                 "OPENCODE_DISABLE_AUTOUPDATE" to "1",
                 "OPENCODE_DISABLE_SHARE" to "1",
+                // Startup must not depend on fetching the models.dev
+                // catalog or free-model lists from inside PRoot; a stalled
+                // fetch there looks exactly like a hung chat.
+                "OPENCODE_DISABLE_MODELS_FETCH" to "true",
+                "OPENCODE_DISABLE_FREE_MODELS" to "true",
+                // Logs land in the captured output (stderr is merged), so a
+                // silent run still leaves a diagnosable trail.
+                "OPENCODE_PRINT_LOGS" to "1",
+                "OPENCODE_LOG_LEVEL" to "DEBUG",
             )
             val request = skillSession?.prompt(prompt, selectedSkill) ?: prompt
             val contextPrompt = buildContextPrompt(request, conversationHistory, guestWorkspacePath, projectKind)
@@ -155,6 +164,20 @@ class OpenCodeRuntimeBridge(
             runCatching { process.outputStream.close() }
             if (userStopRequested) process.destroy()
             val result = streamEvents(process, sessionId)
+            // Keep the raw run log in the project so a silent/hung run can
+            // be inspected from the Files tab without ADB.
+            runCatching {
+                val raw = (process as? NativeSpawnProcess)?.outputFile
+                if (raw != null && raw.isFile) {
+                    val bytes = raw.readBytes()
+                    val tail = if (bytes.size > 512 * 1024) {
+                        bytes.copyOfRange(bytes.size - 512 * 1024, bytes.size)
+                    } else {
+                        bytes
+                    }
+                    File(workspace, ".shellverse-opencode.log").writeBytes(tail)
+                }
+            }
             val exit = process.waitFor()
             Log.d("OpenCodeBridge", "Process exited with code $exit")
 
@@ -243,6 +266,13 @@ class OpenCodeRuntimeBridge(
                     }
                 }
                 is OpenCodeEvent.Failed -> failure = event.message
+                is OpenCodeEvent.Retry -> eventBus.emit(
+                    RuntimeEvent.RuntimeLog(
+                        sessionId = sessionId,
+                        title = "Provider retry",
+                        detail = event.detail,
+                    ),
+                )
                 OpenCodeEvent.Ignored -> Unit
             }
         }
@@ -258,10 +288,15 @@ class OpenCodeRuntimeBridge(
                 if (process.isAlive &&
                     System.currentTimeMillis() - lastActivityAt > IDLE_TIMEOUT_MS
                 ) {
-                    failure = "The provider stopped responding for " +
-                        "${IDLE_TIMEOUT_MS / 60_000} minutes, so the task was stopped. " +
-                        "Free or queued endpoints can be very slow with coding agents; " +
-                        "try again or switch provider/model in Settings."
+                    failure = buildString {
+                        append("OpenCode produced no output for ")
+                        append(IDLE_TIMEOUT_MS / 60_000)
+                        append(" minutes, so the task was stopped. ")
+                        append("The full log was saved as .shellverse-opencode.log in the project files.")
+                        diagnosticLines.lastOrNull()?.let {
+                            append(" Last log line: ").append(it.take(300))
+                        }
+                    }
                     process.destroy()
                     break
                 }
@@ -639,6 +674,7 @@ internal sealed interface OpenCodeEvent {
     data class Reasoning(val text: String) : OpenCodeEvent
     data class Tool(val name: String, val detail: String, val completed: Boolean) : OpenCodeEvent
     data class Failed(val message: String) : OpenCodeEvent
+    data class Retry(val detail: String) : OpenCodeEvent
     data object Ignored : OpenCodeEvent
 }
 
@@ -665,6 +701,20 @@ internal fun parseOpenCodeEvent(line: String): OpenCodeEvent {
                 name = part.optString("tool").ifBlank { part.optString("name").ifBlank { "tool" } },
                 detail = detail,
                 completed = status in setOf("completed", "error"),
+            )
+        }
+        "retry" -> {
+            // Provider request failed and OpenCode is retrying; surface it
+            // instead of leaving the chat silently in Think.
+            val attempt = part.optInt("attempt", root.optInt("attempt", 0))
+            val error = root.optJSONObject("error") ?: part.optJSONObject("error")
+            val message = error?.optJSONObject("data")?.optString("message")?.takeIf(String::isNotBlank)
+                ?: error?.optString("message")?.takeIf(String::isNotBlank)
+                ?: part.optString("message").takeIf(String::isNotBlank)
+                ?: root.optString("message").takeIf(String::isNotBlank)
+                ?: "The provider request failed and is being retried."
+            OpenCodeEvent.Retry(
+                if (attempt > 0) "Attempt $attempt: $message" else message,
             )
         }
         "error" -> {
