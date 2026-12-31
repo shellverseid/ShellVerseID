@@ -11,50 +11,66 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-val PocketOrange = Color(0xFFF28C52)
-val PocketBlue = Color(0xFF8EA8FF)
-val PocketGreen = Color(0xFF69D69E)
-val PocketBackground = Color(0xFF0B0E14)
-val PocketSurface = Color(0xFF131821)
-val PocketSurfaceVariant = Color(0xFF1B222D)
-val PocketOutline = Color(0xFF2A3240)
+// ShellVerseID galaxy palette, matched to the launcher logo.
+val ShellPink = Color(0xFFFF2E88)
+val ShellPurple = Color(0xFF8B5CF6)
+val ShellCyan = Color(0xFF00E5FF)
+val ShellBackground = Color(0xFF120826)
+val ShellSurface = Color(0xFF1B0F38)
+val ShellSurfaceVariant = Color(0xFF26154A)
+val ShellOutline = Color(0xFF3D2A6B)
+
+// Legacy accent names kept so existing call sites pick up the new palette.
+val PocketOrange = ShellPink
+val PocketBlue = ShellCyan
+val PocketGreen = ShellCyan
+val PocketBackground = ShellBackground
+val PocketSurface = ShellSurface
+val PocketSurfaceVariant = ShellSurfaceVariant
+val PocketOutline = ShellOutline
 
 private val DarkColors = darkColorScheme(
-    primary = PocketOrange,
-    onPrimary = Color(0xFF241107),
-    primaryContainer = Color(0xFF42281D),
-    onPrimaryContainer = Color(0xFFFFDDCC),
-    secondary = PocketBlue,
-    onSecondary = Color(0xFF001F58),
-    tertiary = PocketGreen,
-    onTertiary = Color(0xFF00391E),
-    background = PocketBackground,
-    onBackground = Color(0xFFE6EDF3),
-    surface = PocketSurface,
-    onSurface = Color(0xFFE6EDF3),
-    surfaceVariant = PocketSurfaceVariant,
-    onSurfaceVariant = Color(0xFF9AA0A6),
-    outline = PocketOutline,
-    outlineVariant = Color(0xFF333B4A),
+    primary = ShellPink,
+    onPrimary = Color(0xFF2B0016),
+    primaryContainer = Color(0xFF4A0E2E),
+    onPrimaryContainer = Color(0xFFFFD1E3),
+    secondary = ShellCyan,
+    onSecondary = Color(0xFF00222B),
+    secondaryContainer = Color(0xFF3B1D6E),
+    onSecondaryContainer = Color(0xFFE9D5FF),
+    tertiary = ShellPurple,
+    onTertiary = Color(0xFF160A33),
+    background = ShellBackground,
+    onBackground = Color(0xFFF3EFFF),
+    surface = ShellSurface,
+    onSurface = Color(0xFFF3EFFF),
+    surfaceVariant = ShellSurfaceVariant,
+    onSurfaceVariant = Color(0xFFC4B5E8),
+    outline = ShellOutline,
+    outlineVariant = Color(0xFF2E1F52),
 )
 
+// Light mode stays in the same galaxy family, just lifted a shade, so the
+// app never falls back to a white/orange look.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFD85A20),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFE0D2),
-    onPrimaryContainer = Color(0xFF451A08),
-    secondary = Color(0xFF3366CC),
-    onSecondary = Color(0xFFFFFFFF),
-    tertiary = Color(0xFF1B8A5A),
-    onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF6F8FA),
-    onBackground = Color(0xFF1F2328),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1F2328),
-    surfaceVariant = Color(0xFFEAEFF5),
-    onSurfaceVariant = Color(0xFF57606A),
-    outline = Color(0xFFD0D7DE),
-    outlineVariant = Color(0xFFD8DEE4),
+    primary = Color(0xFFFF5CA3),
+    onPrimary = Color(0xFF2B0016),
+    primaryContainer = Color(0xFF4A0E2E),
+    onPrimaryContainer = Color(0xFFFFD1E3),
+    secondary = ShellCyan,
+    onSecondary = Color(0xFF00222B),
+    secondaryContainer = Color(0xFF3B1D6E),
+    onSecondaryContainer = Color(0xFFE9D5FF),
+    tertiary = ShellPurple,
+    onTertiary = Color(0xFF160A33),
+    background = Color(0xFF1E103F),
+    onBackground = Color(0xFFF3EFFF),
+    surface = Color(0xFF26154A),
+    onSurface = Color(0xFFF3EFFF),
+    surfaceVariant = Color(0xFF321C5E),
+    onSurfaceVariant = Color(0xFFD6C9F5),
+    outline = Color(0xFF4C3680),
+    outlineVariant = Color(0xFF3A2766),
 )
 
 enum class AppThemeMode { SYSTEM, DARK, LIGHT }
@@ -72,8 +88,9 @@ fun PocketTheme(themeMode: AppThemeMode = AppThemeMode.SYSTEM, content: @Composa
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !isDark
-            insetsController.isAppearanceLightNavigationBars = !isDark
+            // Both schemes are dark galaxy, so system bars always use light icons.
+            insetsController.isAppearanceLightStatusBars = false
+            insetsController.isAppearanceLightNavigationBars = false
         }
     }
 
