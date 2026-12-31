@@ -51,9 +51,9 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getBoolean("initial_language_selected", onboardingComplete || runtimeSetupComplete)
         set(value) { preferences.edit().putBoolean("initial_language_selected", value).apply() }
 
-    /** Coding agent engine the user picked during setup. Absent = pre-agent-choice install → Claude. */
+    /** Coding agent engine the user picked during setup. Absent/legacy Claude → OpenCode. */
     var agentKind: String
-        get() = preferences.getString("agent_kind", AgentKind.CLAUDE_CODE.stableId) ?: AgentKind.CLAUDE_CODE.stableId
+        get() = preferences.getString("agent_kind", AgentKind.OPENCODE.stableId) ?: AgentKind.OPENCODE.stableId
         set(value) { preferences.edit().putString("agent_kind", value).apply() }
 
     /** Agent chosen for the initial runtime installation; used as the leading UI tab. */
@@ -337,7 +337,7 @@ class AppPreferences(private val context: Context) {
         return ProviderProfile(
             kind = kind,
             baseUrl = baseUrl,
-            customHeaders = if (agent == AgentKind.CLAUDE_CODE && kind == ProviderKind.CUSTOM) {
+            customHeaders = if ((agent == AgentKind.CLAUDE_CODE || agent == AgentKind.OPENCODE) && kind == ProviderKind.CUSTOM) {
                 loadClaudeCustomHeaders(vault, baseUrl)
             } else {
                 ""

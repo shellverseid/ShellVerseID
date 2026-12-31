@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jarves.mh.R
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.network.DirectorySkill
 import com.jarves.mh.network.SkillDirectory
 import com.jarves.mh.runtime.AgentSkillSession
@@ -154,13 +155,13 @@ internal fun SkillsScreen(
     suspend fun refresh() {
         val installer = RuntimeInstaller(context)
         val snapshot = withContext(Dispatchers.IO) {
-            Triple(library.installed(), AgentKind.entries.filter { runCatching { installer.isAgentInstalled(it) }.getOrDefault(false) }.toSet(), rea.skillInstalled())
+            Triple(library.installed(), SELECTABLE_AGENT_KINDS.filter { runCatching { installer.isAgentInstalled(it) }.getOrDefault(false) }.toSet(), rea.skillInstalled())
         }
         installed = snapshot.first
         runtimeAgents = snapshot.second
         reaReady = snapshot.third
         reaAgents = withContext(Dispatchers.IO) {
-            AgentKind.entries.filter { AgentSkillSession.reaConnected(context, it) }.toSet()
+            SELECTABLE_AGENT_KINDS.filter { AgentSkillSession.reaConnected(context, it) }.toSet()
         }
         loaded = true
     }
@@ -525,7 +526,7 @@ internal fun SkillsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                for (agent in AgentKind.entries) {
+                                for (agent in SELECTABLE_AGENT_KINDS) {
                                     val status = when {
                                         !skill.enabled -> R.string.skills_disabled
                                         agent !in runtimeAgents -> R.string.skills_agent_required

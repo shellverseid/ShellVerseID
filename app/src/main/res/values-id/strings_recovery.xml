@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recovery_title">ShellVerseID tidak dimulai dengan benar</string>
+    <string name="recovery_body">Aplikasi tertutup atau membeku beberapa kali saat memulai. Proyek, file, API key, dan runtime Linux Anda masih ada di ponsel ini.</string>
+    <string name="recovery_try_again">Coba lagi</string>
+    <string name="recovery_hide_chats">Mulai tanpa riwayat chat</string>
+    <string name="recovery_hide_chats_help">Memindahkan transkrip chat tersimpan ke folder pemulihan di dalam aplikasi (tidak ada yang dihapus). Gunakan ini jika aplikasi terus gagal setelah Coba lagi.</string>
+    <string name="recovery_chats_moved">Riwayat chat dipindahkan ke %1$s</string>
+    <string name="recovery_chats_nothing">Tidak ada riwayat chat untuk dipindahkan</string>
+    <string name="recovery_copy_details">Salin detail kesalahan</string>
+    <string name="recovery_copied">Detail kesalahan disalin. Tempelkan ke issue GitHub.</string>
+</resources>

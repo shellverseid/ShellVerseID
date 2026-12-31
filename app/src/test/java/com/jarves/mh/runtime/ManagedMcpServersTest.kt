@@ -50,7 +50,7 @@ class ManagedMcpServersTest {
         val restored = decodeMcpServers(encodeMcpServers(migrateLegacyMcpServers(old, emptyList())))
             .associateBy { it.name }
         val legacy = restored.getValue("legacy")
-        assertEquals(setOf(AgentKind.CLAUDE_CODE), legacy.agents)
+        assertEquals(setOf(AgentKind.OPENCODE), legacy.agents)
         assertFalse(legacy.allowClaudeTools)
         assertEquals("sse", nativeMcpConfig(AgentKind.CLAUDE_CODE, legacy.config)?.getString("type"))
         assertNull(nativeMcpConfig(AgentKind.ANTIGRAVITY, legacy.config))

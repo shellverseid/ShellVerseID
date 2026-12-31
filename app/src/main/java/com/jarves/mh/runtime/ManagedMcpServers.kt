@@ -140,7 +140,7 @@ internal fun migrateLegacyMcpServers(legacy: String, saved: List<ManagedMcpServe
         val config = entries.getJSONObject(name)
         val disabled = config.optBoolean("disabled")
         config.remove("disabled")
-        ManagedMcpServer(name, config, setOf(AgentKind.CLAUDE_CODE), enabled = !disabled, allowClaudeTools = false)
+        ManagedMcpServer(name, config, setOf(AgentKind.OPENCODE), enabled = !disabled, allowClaudeTools = false)
     }.toList()
     return saved + migrated
 }
@@ -159,7 +159,9 @@ internal fun decodeMcpServers(json: String): List<ManagedMcpServer> {
         val ids = (0 until agents.length()).map { agents.getString(it) }
         ManagedMcpServer(
             item.getString("name"), item.getJSONObject("config"),
-            AgentKind.entries.filter { it.stableId in ids }.toSet(),
+            // Claude Code was replaced by OpenCode; carry its MCP assignments over.
+            AgentKind.entries.filter { it.stableId in ids }
+                .map { if (it == AgentKind.CLAUDE_CODE) AgentKind.OPENCODE else it }.toSet(),
             item.getBoolean("enabled"), item.optBoolean("allowClaudeTools"),
         )
     }
@@ -169,6 +171,28 @@ internal fun nativeMcpConfig(kind: AgentKind, config: JSONObject): JSONObject? {
     val result = JSONObject(config.toString())
     val transport = mcpTransport(config)
     if (transport == null) return result.takeIf { kind == AgentKind.CLAUDE_CODE }
+    if (kind == AgentKind.OPENCODE) {
+        // OpenCode V2: mcp.servers.<name> with type local|remote; local command
+        // is an argv array and env is named "environment".
+        return if (transport == McpTransport.HTTP) {
+            JSONObject()
+                .put("type", "remote")
+                .put("url", result.optString("url").ifBlank { result.optString("serverUrl") })
+                .apply { result.optJSONObject("headers")?.let { put("headers", it) } }
+        } else {
+            val argv = JSONArray().put(result.optString("command"))
+            result.optJSONArray("args")?.let { args ->
+                for (i in 0 until args.length()) argv.put(args.optString(i))
+            }
+            JSONObject()
+                .put("type", "local")
+                .put("command", argv)
+                .apply {
+                    result.optJSONObject("env")?.let { put("environment", it) }
+                    result.optString("cwd").takeIf(String::isNotBlank)?.let { put("cwd", it) }
+                }
+        }
+    }
     if (kind == AgentKind.DEEPSEEK_HARNESS) {
         val settings = JSONObject().put("transport", if (transport == McpTransport.HTTP) "streamable-http" else "stdio")
         val fields = if (transport == McpTransport.HTTP) listOf("url", "headers") else listOf("command", "args", "env", "cwd")

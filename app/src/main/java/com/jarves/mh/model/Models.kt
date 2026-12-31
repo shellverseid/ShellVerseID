@@ -64,6 +64,15 @@ enum class AgentKind(
     val subtitle: String,
     val downloadNote: String,
 ) {
+    OPENCODE(
+        "opencode",
+        "OpenCode",
+        "Open-source coding agent · broad provider support",
+        "129 MB",
+    ),
+    // Retired from setup/UI in favour of OpenCode. Kept in the enum so stored
+    // preferences, conversations and an already-installed binary keep loading;
+    // fromStored maps it to OPENCODE and it is never offered for selection.
     CLAUDE_CODE(
         "claude-code",
         "Claude Code",
@@ -85,11 +94,32 @@ enum class AgentKind(
     ;
 
     companion object {
-        fun fromStored(value: String?): AgentKind = entries.firstOrNull {
-            it.stableId == value || it.name == value
-        } ?: CLAUDE_CODE
+        fun fromStored(value: String?): AgentKind {
+            val stored = entries.firstOrNull { it.stableId == value || it.name == value }
+            // Claude Code was replaced by OpenCode; migrate stored selections
+            // instead of crashing or resurrecting a retired setup choice.
+            return if (stored == null || stored == CLAUDE_CODE) OPENCODE else stored
+        }
     }
 }
+
+/** Agents offered in setup/UI. CLAUDE_CODE is retired and intentionally absent. */
+val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
+    AgentKind.OPENCODE,
+    AgentKind.DEEPSEEK_HARNESS,
+    AgentKind.ANTIGRAVITY,
+)
+
+/** Provider kinds usable with [AgentKind.OPENCODE]: key-based only, no Claude subscription login. */
+val OPENCODE_PROVIDERS: Set<ProviderKind> = setOf(
+    ProviderKind.ANTHROPIC,
+    ProviderKind.LLM_ROUTER,
+    ProviderKind.DEEPSEEK,
+    ProviderKind.KIMI,
+    ProviderKind.OPENCODE_GO,
+    ProviderKind.NVIDIA_NIM,
+    ProviderKind.CUSTOM,
+)
 
 /** Provider kinds usable with [AgentKind.DEEPSEEK_HARNESS]. Claude OAuth login has no dsh equivalent. */
 val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = setOf(
@@ -180,6 +210,7 @@ fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): Provid
  * still load; [AppPreferences.loadProvider] moves them to the agent's default provider.
  */
 fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
+    AgentKind.OPENCODE -> ProviderKind.entries.filter { it in OPENCODE_PROVIDERS }
     AgentKind.DEEPSEEK_HARNESS -> ProviderKind.entries.filter { it in DEEPSEEK_HARNESS_PROVIDERS }
     AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
     AgentKind.ANTIGRAVITY -> emptyList()

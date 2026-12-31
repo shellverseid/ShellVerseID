@@ -15,9 +15,9 @@ import androidx.core.view.WindowCompat
 val ShellPink = Color(0xFFFF2E88)
 val ShellPurple = Color(0xFF8B5CF6)
 val ShellCyan = Color(0xFF00E5FF)
-val ShellBackground = Color(0xFF120826)
-val ShellSurface = Color(0xFF1B0F38)
-val ShellSurfaceVariant = Color(0xFF26154A)
+val ShellBackground = Color(0xFF0A0614)
+val ShellSurface = Color(0xFF140B26)
+val ShellSurfaceVariant = Color(0xFF1E1238)
 val ShellOutline = Color(0xFF3D2A6B)
 
 // Legacy accent names kept so existing call sites pick up the new palette.
@@ -63,11 +63,11 @@ private val LightColors = lightColorScheme(
     onSecondaryContainer = Color(0xFFE9D5FF),
     tertiary = ShellPurple,
     onTertiary = Color(0xFF160A33),
-    background = Color(0xFF1E103F),
+    background = Color(0xFF120826),
     onBackground = Color(0xFFF3EFFF),
-    surface = Color(0xFF26154A),
+    surface = Color(0xFF1B0F38),
     onSurface = Color(0xFFF3EFFF),
-    surfaceVariant = Color(0xFF321C5E),
+    surfaceVariant = Color(0xFF26154A),
     onSurfaceVariant = Color(0xFFD6C9F5),
     outline = Color(0xFF4C3680),
     outlineVariant = Color(0xFF3A2766),

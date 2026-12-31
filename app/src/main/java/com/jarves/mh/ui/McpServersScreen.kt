@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jarves.mh.R
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.runtime.ManagedMcpServer
 import com.jarves.mh.runtime.ManagedMcpServers
 import com.jarves.mh.runtime.McpTransport
@@ -336,7 +337,7 @@ private fun McpEditorDialog(
     onSave: (List<ManagedMcpServer>) -> Unit,
 ) {
     val previous = form.server
-    var agents by remember(form) { mutableStateOf(previous?.agents ?: AgentKind.entries.toSet()) }
+    var agents by remember(form) { mutableStateOf(previous?.agents ?: SELECTABLE_AGENT_KINDS.toSet()) }
     var transport by remember(form) { mutableStateOf(previous?.let { mcpTransport(it.config) } ?: McpTransport.HTTP) }
     var name by remember(form) { mutableStateOf(previous?.name.orEmpty()) }
     var json by remember(form) { mutableStateOf("") }
@@ -463,7 +464,7 @@ private fun McpEditorDialog(
                     }
                 }
                 Text(stringResource(R.string.mcp_enable_for), style = MaterialTheme.typography.titleSmall)
-                for (agent in AgentKind.entries) {
+                for (agent in SELECTABLE_AGENT_KINDS) {
                     val selected = agent in agents
                     Row(
                         Modifier.fillMaxWidth().toggleable(selected, role = Role.Checkbox) { checked ->

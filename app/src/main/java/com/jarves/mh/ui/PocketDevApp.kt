@@ -220,6 +220,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarves.mh.model.ActivityItem
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ChatAttachment
@@ -268,7 +269,9 @@ import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.network.GitHubRepository
 import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketGreen
+import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.PocketOrange
+import com.jarves.mh.ui.theme.ShellGradientBrush
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -601,7 +604,7 @@ private fun AntigravityOnboardingScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    GradientButton(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                         Text(stringResource(R.string.action_continue))
                     }
                 }
@@ -1010,7 +1013,7 @@ private fun BackgroundTaskSetupScreen(
                         Text(currentPrivacyNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                     Spacer(Modifier.height(18.dp))
-                    Button(
+                    GradientButton(
                         onClick = {
                             when (currentStep) {
                                 0 -> when {
@@ -1051,10 +1054,6 @@ private fun BackgroundTaskSetupScreen(
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
                     ) {
                         Text(
                             when (currentStep) {
@@ -1166,7 +1165,7 @@ private fun getDevStackVisuals(stack: DevStack): DevStackVisuals = when (stack) 
 @Composable
 private fun RuntimeSetupPromptScreen(
     selectedStacks: Set<DevStack>,
-    selectedAgent: AgentKind = AgentKind.CLAUDE_CODE,
+    selectedAgent: AgentKind = AgentKind.OPENCODE,
     themeMode: AppThemeMode = AppThemeMode.DARK,
     currentLanguageCode: String = "system",
     onSetLanguage: (String) -> Unit = {},
@@ -1364,19 +1363,13 @@ private fun RuntimeSetupPromptScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                Button(
+                GradientButton(
                     onClick = { currentStep = 1 },
                     enabled = compatible,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1468,7 +1461,7 @@ private fun RuntimeSetupPromptScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column {
-                        AgentKind.entries.forEachIndexed { index, agent ->
+                        SELECTABLE_AGENT_KINDS.forEachIndexed { index, agent ->
                             AgentChoiceRow(
                                 agent = agent,
                                 title = stringResource(agent.titleRes()),
@@ -1477,7 +1470,7 @@ private fun RuntimeSetupPromptScreen(
                                 selected = selectedAgent == agent,
                                 onClick = { onSelectAgent(agent) },
                             )
-                            if (index != AgentKind.entries.lastIndex) {
+                            if (index != SELECTABLE_AGENT_KINDS.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(start = 62.dp),
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -1530,19 +1523,13 @@ private fun RuntimeSetupPromptScreen(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                Button(
+                GradientButton(
                     onClick = onDownload,
                     enabled = compatible,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1574,6 +1561,7 @@ private fun RuntimeSetupPromptScreen(
 
 private const val CORE_RUNTIME_DOWNLOAD_MB = 69
 private const val CLAUDE_RUNTIME_DOWNLOAD_MB = 72
+private const val OPENCODE_RUNTIME_DOWNLOAD_MB = 129
 private const val DSH_RUNTIME_DOWNLOAD_MB = 27
 private const val AGY_RUNTIME_DOWNLOAD_MB = 40
 private const val PYTHON_RUNTIME_DOWNLOAD_MB = 55
@@ -1616,6 +1604,7 @@ private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind):
     if (BuildConfig.OFFLINE_RUNTIME_BUNDLES) return stringResource(R.string.ws_bundles_included_offline)
     val total = CORE_RUNTIME_DOWNLOAD_MB +
         when (agent) {
+            AgentKind.OPENCODE -> OPENCODE_RUNTIME_DOWNLOAD_MB
             AgentKind.CLAUDE_CODE -> CLAUDE_RUNTIME_DOWNLOAD_MB
             AgentKind.DEEPSEEK_HARNESS -> DSH_RUNTIME_DOWNLOAD_MB
             AgentKind.ANTIGRAVITY -> AGY_RUNTIME_DOWNLOAD_MB
@@ -1705,11 +1694,13 @@ private fun AgentChoiceRow(
     onClick: () -> Unit,
 ) {
     val accent = when (agent) {
+        AgentKind.OPENCODE -> Color(0xFFFF2E88)
         AgentKind.CLAUDE_CODE -> Color(0xFFD97757)
         AgentKind.DEEPSEEK_HARNESS -> Color(0xFF4D6BFE)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
     }
     val mark = when (agent) {
+        AgentKind.OPENCODE -> "OC"
         AgentKind.CLAUDE_CODE -> "CC"
         AgentKind.DEEPSEEK_HARNESS -> "DS"
         AgentKind.ANTIGRAVITY -> "AG"
@@ -1792,7 +1783,7 @@ private fun AgentSwitchSheet(
     val sheetTitle = localizedContext.getString(R.string.agent_choose_title)
     val sheetDescription = localizedContext.getString(R.string.agent_choose_desc)
     val recommendedLabel = localizedContext.getString(R.string.agent_recommended)
-    val agentLabels = AgentKind.entries.associateWith { agent ->
+    val agentLabels = SELECTABLE_AGENT_KINDS.associateWith { agent ->
         localizedContext.getString(agent.titleRes()) to
             localizedContext.getString(agent.subtitleRes())
     }
@@ -1821,7 +1812,7 @@ private fun AgentSwitchSheet(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column {
-                    AgentKind.entries.forEachIndexed { index, agent ->
+                    SELECTABLE_AGENT_KINDS.forEachIndexed { index, agent ->
                         val labels = agentLabels.getValue(agent)
                         AgentChoiceRow(
                             agent = agent,
@@ -1831,7 +1822,7 @@ private fun AgentSwitchSheet(
                             selected = agent == selected,
                             onClick = { onSelect(agent) },
                         )
-                        if (index != AgentKind.entries.lastIndex) {
+                        if (index != SELECTABLE_AGENT_KINDS.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 62.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -2749,7 +2740,7 @@ private fun QuickTerminalSheet(
 private fun ProviderSetupScreen(
     initial: ProviderProfile,
     onboarding: Boolean,
-    agentKind: AgentKind = AgentKind.CLAUDE_CODE,
+    agentKind: AgentKind = AgentKind.OPENCODE,
     initialStep: Int = if (onboarding) 0 else 1,
     onBack: (() -> Unit)? = null,
     currentLanguageCode: String = "system",
@@ -2971,7 +2962,7 @@ private fun DeviceCheckStep(context: Context, onContinue: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Button(onClick = onContinue, enabled = compatible, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        GradientButton(onClick = onContinue, enabled = compatible, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(if (compatible) R.string.provider_continue else R.string.runtime_setup_device_not_supported))
         }
     }
@@ -3071,14 +3062,10 @@ private fun ProviderChoiceStep(
                 fontSize = 11.sp,
             )
         }
-        Button(
+        GradientButton(
             onClick = onContinue,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
         ) {
             Text(stringResource(R.string.provider_continue), fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
@@ -3240,7 +3227,7 @@ private fun ProviderChoiceRow(
 @Composable
 private fun ProviderCredentialsStep(
     provider: ProviderKind,
-    agentKind: AgentKind = AgentKind.CLAUDE_CODE,
+    agentKind: AgentKind = AgentKind.OPENCODE,
     baseUrl: String,
     model: String,
     dshApi: String = "anthropic-messages",
@@ -6601,10 +6588,11 @@ private fun ChatTab(
                 Surface(
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (canSend) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant,
-                    ),
+                    border = if (canSend) {
+                        BorderStroke(width = 1.dp, brush = ShellGradientBrush)
+                    } else {
+                        BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -6696,7 +6684,7 @@ private fun ChatTab(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .background(
-                                        color = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        brush = if (canSend) ShellGradientBrush else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant),
                                         shape = CircleShape,
                                     )
                                     .clickable(
@@ -6714,7 +6702,7 @@ private fun ChatTab(
                                 Icon(
                                     imageVector = Icons.Default.ArrowUpward,
                                     contentDescription = stringResource(R.string.chat_send),
-                                    tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    tint = if (canSend) com.jarves.mh.ui.theme.ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.size(19.dp),
                                 )
                             }

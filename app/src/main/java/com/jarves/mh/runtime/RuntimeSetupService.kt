@@ -266,9 +266,9 @@ class RuntimeSetupService : Service() {
             val stacks = intent?.getStringExtra(EXTRA_STACKS).orEmpty().split(',')
                 .mapNotNull { name -> runCatching { DevStack.valueOf(name) }.getOrNull() }
                 .toSet()
-            val agent = runCatching {
-                com.jarves.mh.model.AgentKind.valueOf(intent?.getStringExtra(EXTRA_AGENT).orEmpty())
-            }.getOrDefault(com.jarves.mh.model.AgentKind.CLAUDE_CODE)
+            val agent = com.jarves.mh.model.AgentKind.fromStored(
+                intent?.getStringExtra(EXTRA_AGENT),
+            )
             RuntimeSetupController.begin(this)
             installJob = scope.launch {
                 try {

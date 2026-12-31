@@ -99,6 +99,7 @@ import androidx.annotation.StringRes
 import com.jarves.mh.R
 import com.jarves.mh.data.ApiKeyInfo
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.model.DSH_PROTOCOL_PROVIDERS
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
@@ -113,6 +114,7 @@ import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.runtime.AntigravityAuthStatus
 import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketOrange
+import com.jarves.mh.ui.theme.ShellGradientBrush
 import kotlinx.coroutines.launch
 
 private data class KeyConnectionStatus(
@@ -288,7 +290,7 @@ fun AgentScreen(
     var viewedAgent by rememberSaveable { mutableStateOf(state.agentKind) }
 
     val orderedAgents = remember(state.primaryAgentKind) {
-        listOf(state.primaryAgentKind) + AgentKind.entries.filterNot { it == state.primaryAgentKind }
+        listOf(state.primaryAgentKind) + SELECTABLE_AGENT_KINDS.filterNot { it == state.primaryAgentKind }
     }
     val viewedAgentInstalled = state.installedAgentVersions.containsKey(viewedAgent)
 
@@ -905,6 +907,7 @@ fun AgentScreen(
                                 val shortTitle = when (agent) {
                                     AgentKind.ANTIGRAVITY -> "Antigravity"
                                     AgentKind.DEEPSEEK_HARNESS -> "DeepSeek"
+                                    AgentKind.OPENCODE -> "OpenCode"
                                     AgentKind.CLAUDE_CODE -> "Claude Code"
                                 }
                                 Surface(
@@ -998,6 +1001,7 @@ fun AgentScreen(
                     } else if (!viewedAgentInstalled) {
                         val viewedAgentTitle = stringResource(
                             when (viewedAgent) {
+                                AgentKind.OPENCODE -> R.string.agent_title_opencode
                                 AgentKind.CLAUDE_CODE -> R.string.agent_title_claude
                                 AgentKind.DEEPSEEK_HARNESS -> R.string.agent_title_deepseek
                                 AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
@@ -1558,7 +1562,7 @@ private fun AgentAntigravityCard(
                     enabled = state.apiPingStatus != ApiPingStatus.PINGING,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(13.dp),
-                    border = BorderStroke(1.dp, PocketOrange.copy(alpha = 0.7f)),
+                    border = BorderStroke(1.dp, ShellGradientBrush),
                 ) {
                     if (state.apiPingStatus == ApiPingStatus.PINGING) {
                         CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 1.8.dp, color = PocketOrange)
@@ -2023,7 +2027,7 @@ private fun AgentProviderCard(
                     (selectedKind == ProviderKind.CLAUDE || (baseUrl.isNotBlank() && model.isNotBlank())),
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, PocketOrange.copy(alpha = 0.7f)),
+                border = BorderStroke(1.dp, ShellGradientBrush),
             ) {
                 if (isValidating) {
                     CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 1.8.dp, color = PocketOrange)
@@ -2051,7 +2055,7 @@ private fun AgentProviderCard(
                     enabled = state.apiPingStatus != ApiPingStatus.PINGING && !isValidating,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(13.dp),
-                    border = BorderStroke(1.dp, PocketOrange.copy(alpha = 0.7f)),
+                    border = BorderStroke(1.dp, ShellGradientBrush),
                 ) {
                     if (state.apiPingStatus == ApiPingStatus.PINGING) {
                         CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 1.8.dp, color = PocketOrange)

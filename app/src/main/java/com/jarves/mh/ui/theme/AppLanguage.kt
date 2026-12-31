@@ -7,6 +7,7 @@ enum class AppLanguage(
 ) {
     SYSTEM("system", "System Default", "Default"),
     ENGLISH("en", "English", "English"),
+    INDONESIAN("id", "Indonesian", "Bahasa Indonesia"),
     SPANISH("es", "Spanish", "Español"),
     CHINESE("zh", "Chinese (Simplified)", "简体中文"),
     ARABIC("ar", "Arabic", "العربية"),

@@ -1,6 +1,7 @@
 package com.jarves.mh.runtime
 
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 
 /** Features exposed by an agent without teaching shared UI about a concrete CLI. */
 enum class AgentCapability {
@@ -34,7 +35,7 @@ class AgentRegistry(drivers: List<AgentDriver>) {
 
     init {
         require(byId.size == drivers.size) { "Duplicate agent id" }
-        require(AgentKind.entries.all { it.stableId in byId }) { "Every built-in agent must be registered" }
+        require(SELECTABLE_AGENT_KINDS.all { it.stableId in byId }) { "Every built-in agent must be registered" }
     }
 
     fun require(kind: AgentKind): AgentDriver =
@@ -42,11 +43,22 @@ class AgentRegistry(drivers: List<AgentDriver>) {
 
     companion object {
         fun builtIns(
+            opencode: RuntimeBridge,
             claude: RuntimeBridge,
             deepSeek: RuntimeBridge,
             antigravity: RuntimeBridge,
         ) = AgentRegistry(
             listOf(
+                BuiltInAgentDriver(
+                    AgentKind.OPENCODE,
+                    opencode,
+                    setOf(
+                        AgentCapability.API_KEY,
+                        AgentCapability.PROVIDER_PICKER,
+                        AgentCapability.MODEL_PICKER,
+                    ),
+                ),
+                // Retired: registered only so legacy state resolves, never selectable.
                 BuiltInAgentDriver(
                     AgentKind.CLAUDE_CODE,
                     claude,

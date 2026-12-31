@@ -13,6 +13,8 @@ internal class AgentSkillSession private constructor(
     private val skills: Map<String, String>,
     val binds: List<Pair<File, String>>,
     val arguments: List<String>,
+    /** Native MCP server configs for agents whose config the bridge writes (OpenCode). */
+    val mcpServers: Map<String, JSONObject> = emptyMap(),
 ) : AutoCloseable {
     fun prompt(request: String, selected: String?): String {
         if (selected == null) return request
@@ -66,16 +68,19 @@ internal class AgentSkillSession private constructor(
                 val binds = mutableListOf(staging to sessionPath)
                 val paths = mutableMapOf<String, String>()
                 val personal = when (kind) {
+                    AgentKind.OPENCODE -> "/root/.config/opencode/skills"
                     AgentKind.CLAUDE_CODE -> "/root/.claude/skills"
                     AgentKind.DEEPSEEK_HARNESS -> "/root/.agents/skills"
                     AgentKind.ANTIGRAVITY -> "/root/.gemini/config/skills"
                 }
                 val competing = when (kind) {
+                    AgentKind.OPENCODE -> listOf(".opencode/skills")
                     AgentKind.CLAUDE_CODE -> listOf(".claude/skills")
                     AgentKind.DEEPSEEK_HARNESS -> listOf(".agents/skills", ".dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf(".agents/skills", ".agent/skills")
                 }
                 val legacyPersonal = when (kind) {
+                    AgentKind.OPENCODE -> emptyList()
                     AgentKind.CLAUDE_CODE -> emptyList()
                     AgentKind.DEEPSEEK_HARNESS -> listOf("root/.dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf("root/.gemini/antigravity-cli/skills", "root/.gemini/skills")
@@ -119,7 +124,10 @@ internal class AgentSkillSession private constructor(
                     check(reaServer !in servers) { "The MCP server name $reaServer is reserved for REA." }
                     servers[reaServer] = checkNotNull(nativeMcpConfig(kind, server))
                 }
+                // OpenCode MCP servers are merged into opencode.json by its
+                // bridge; no CLI argument or bind mount is needed here.
                 val arguments = if (servers.isEmpty()) emptyList() else when (kind) {
+                    AgentKind.OPENCODE -> emptyList()
                     AgentKind.CLAUDE_CODE -> {
                         File(staging, "mcp.json").writeText(mergeMcpConfigs("", servers))
                         val rules = managed.filter { it.allowClaudeTools && it.name in servers }
@@ -144,7 +152,10 @@ internal class AgentSkillSession private constructor(
                     }
                 }
                 val status = if (reaEnabled) statusFile(context, kind) else null
-                return AgentSkillSession(staging, status, paths, binds, arguments)
+                return AgentSkillSession(
+                    staging, status, paths, binds, arguments,
+                    mcpServers = if (kind == AgentKind.OPENCODE) servers else emptyMap(),
+                )
             } catch (failure: Exception) {
                 staging.deleteRecursively()
                 throw failure

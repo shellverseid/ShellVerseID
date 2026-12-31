@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whats_new_title">Yang baru</string>
+    <string name="whats_new_version">Versi %1$s</string>
+    <string name="whats_new_open_backup">Buka Cadangan &amp; Pemulihan</string>
+    <string name="whats_new_got_it">Mengerti</string>
+    <!-- Update for every release; shown once after the app is updated. -->
+    <string-array name="whats_new_items">
+        <item>Analisis file dengan REA langsung di ponsel kamu dari tab Files. Penyiapan mengunduh alatnya sekali saja.</item>
+        <item>Antigravity terinstal atau ditingkatkan ke CLI 1.5.20 dan daftar model yang tersedia untuk akun Google kamu diperbarui.</item>
+        <item>Claude Code mendukung header HTTP kustom dan WebSearch. Membaca file log tidak lagi memicu error API key yang keliru.</item>
+        <item>Pembaruan ini juga meningkatkan pemulihan sesi DeepSeek, unduhan runtime, dan penandatanganan APK.</item>
+    </string-array>
+</resources>

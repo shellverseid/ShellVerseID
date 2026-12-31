@@ -261,9 +261,11 @@
     <string name="agent_choose_title">Choose coding agent</string>
     <string name="agent_choose_desc">Switch if the current service is unavailable. Your existing login and credentials stay saved.</string>
     <string name="agent_recommended">Recommended</string>
+    <string name="agent_title_opencode">OpenCode</string>
     <string name="agent_title_claude">Claude Code</string>
     <string name="agent_title_deepseek">DeepSeek Harness</string>
     <string name="agent_title_antigravity">Antigravity CLI</string>
+    <string name="agent_subtitle_opencode">Open-source coding agent · broad provider support</string>
     <string name="agent_subtitle_claude">Anthropic’s coding agent · broad provider support</string>
     <string name="agent_subtitle_deepseek">Official DeepSeek coding agent · API-key providers</string>
     <string name="agent_subtitle_antigravity">Google’s official coding agent · Google account</string>

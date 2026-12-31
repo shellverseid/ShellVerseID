@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.sp
 import com.jarves.mh.BuildConfig
 import com.jarves.mh.data.ApiKeyInfo
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.model.DEEPSEEK_HARNESS_PROVIDERS
 import com.jarves.mh.model.DSH_PROTOCOL_PROVIDERS
 import com.jarves.mh.model.DevStack
@@ -468,7 +469,7 @@ fun SettingsScreen(
                     if (state.installedAgentVersions.isEmpty()) {
                         RuntimeInfoRow(stringResource(R.string.st_status), stringResource(R.string.st_no_verified_agent))
                     } else {
-                        AgentKind.entries.forEach { agent ->
+                        SELECTABLE_AGENT_KINDS.forEach { agent ->
                             state.installedAgentVersions[agent]?.let { version ->
                                 RuntimeInfoRow(agent.localizedTitle(), "v$version")
                             }

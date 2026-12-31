@@ -89,6 +89,7 @@ class RuntimeInstaller(private val context: Context) {
     private val systemUpgradeMarker = File(rootfs, ".pocket-system-upgrade-version")
     private val devStacksFile = File(rootfs, ".pocket-dev-stacks.json")
     private val dshMarker = File(rootfs, ".pocket-dsh-version")
+    private val opencodeMarker = File(rootfs, ".pocket-opencode-version")
     private val agyMarker = File(rootfs, ".pocket-agy-version")
     private val githubCliMarker = File(rootfs, ".pocket-github-cli-version")
     private val dshAndroidCompatibilityMarker = File(rootfs, ".pocket-dsh-android-compat-version")
@@ -165,7 +166,7 @@ class RuntimeInstaller(private val context: Context) {
 
     suspend fun ensureInstalled(
         selectedStacks: Set<DevStack> = emptySet(),
-        agent: com.jarves.mh.model.AgentKind = com.jarves.mh.model.AgentKind.CLAUDE_CODE,
+        agent: com.jarves.mh.model.AgentKind = com.jarves.mh.model.AgentKind.OPENCODE,
         onProgress: suspend (RuntimeInstallProgress) -> Unit,
     ): InstalledRuntime {
         require(
@@ -249,6 +250,7 @@ class RuntimeInstaller(private val context: Context) {
         }
 
         when (agent) {
+            com.jarves.mh.model.AgentKind.OPENCODE -> ensureOpenCodeInstalled(proot, 0.985f, onProgress)
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(proot, 0.985f, onProgress)
             com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> ensureDshInstalled(proot, 0.985f, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(proot, 0.985f, onProgress)
@@ -267,6 +269,7 @@ class RuntimeInstaller(private val context: Context) {
     ) {
         val runtime = installedRuntime()
         when (agent) {
+            com.jarves.mh.model.AgentKind.OPENCODE -> ensureOpenCodeInstalled(runtime.proot, 0.05f, onProgress)
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> ensureClaudeInstalled(runtime.proot, 0.05f, onProgress)
             com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> ensureDshInstalled(runtime.proot, 0.05f, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> ensureAgyInstalled(runtime.proot, 0.05f, onProgress)
@@ -276,6 +279,9 @@ class RuntimeInstaller(private val context: Context) {
 
     fun isAgentInstalled(agent: com.jarves.mh.model.AgentKind): Boolean {
         return when (agent) {
+            com.jarves.mh.model.AgentKind.OPENCODE -> isInstalled() &&
+                File(rootfs, OPENCODE_GUEST_PATH.removePrefix("/")).canExecute() &&
+                opencodeMarker.readTextOrNull() == OPENCODE_VERSION
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> {
                 migrateLegacyClaudeMarker()
                 isInstalled() && File(rootfs, CLAUDE_GUEST_PATH.removePrefix("/")).canExecute() &&
@@ -293,6 +299,8 @@ class RuntimeInstaller(private val context: Context) {
     }
 
     val dshVersion: String get() = dshMarker.readTextOrNull().orEmpty()
+
+    val opencodeVersion: String get() = opencodeMarker.readTextOrNull().orEmpty()
 
     val claudeVersion: String get() {
         migrateLegacyClaudeMarker()
@@ -368,6 +376,11 @@ class RuntimeInstaller(private val context: Context) {
             ?.takeIf { isAgentInstalled(com.jarves.mh.model.AgentKind.CLAUDE_CODE) && it.matches(CLAUDE_VERSION_PATTERN) }
             ?.let { put(com.jarves.mh.model.AgentKind.CLAUDE_CODE, it) }
 
+        opencodeMarker.readTextOrNull()
+            ?.trim()
+            ?.takeIf { isAgentInstalled(com.jarves.mh.model.AgentKind.OPENCODE) }
+            ?.let { put(com.jarves.mh.model.AgentKind.OPENCODE, it) }
+
         dshMarker.readTextOrNull()
             ?.trim()
             ?.takeIf { isAgentInstalled(com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS) }
@@ -388,6 +401,13 @@ class RuntimeInstaller(private val context: Context) {
                     JSONObject(fetchText("https://registry.npmjs.org/@anthropic-ai/claude-code/latest")).getString("version")
                 }.getOrNull()?.takeIf { isVersionNewer(it, current) }?.let { latest ->
                     put(com.jarves.mh.model.AgentKind.CLAUDE_CODE, AgentUpdateInfo(current, latest))
+                }
+            }
+            installed[com.jarves.mh.model.AgentKind.OPENCODE]?.let { current ->
+                // Only the pinned, checksum-verified release is offered; a newer
+                // upstream build is adopted by bumping the pin in the app.
+                OPENCODE_VERSION.takeIf { isVersionNewer(it, current) }?.let { latest ->
+                    put(com.jarves.mh.model.AgentKind.OPENCODE, AgentUpdateInfo(current, latest))
                 }
             }
             installed[com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS]?.let { current ->
@@ -416,6 +436,11 @@ class RuntimeInstaller(private val context: Context) {
     ) {
         val runtime = installedRuntime()
         when (agent) {
+            com.jarves.mh.model.AgentKind.OPENCODE -> {
+                check(expectedVersion == OPENCODE_VERSION) { str(R.string.rt_install_newer_release, "OpenCode") }
+                opencodeMarker.delete()
+                ensureOpenCodeInstalled(runtime.proot, 0.05f, onProgress)
+            }
             com.jarves.mh.model.AgentKind.CLAUDE_CODE -> updateClaude(runtime, expectedVersion, onProgress)
             com.jarves.mh.model.AgentKind.DEEPSEEK_HARNESS -> updateDsh(runtime, expectedVersion, onProgress)
             com.jarves.mh.model.AgentKind.ANTIGRAVITY -> updateAgy(runtime, expectedVersion, onProgress)
@@ -612,6 +637,81 @@ class RuntimeInstaller(private val context: Context) {
         CORE_TOOLS_VERSION,
         LEGACY_CORE_TOOLS_VERSION,
     )
+
+    /**
+     * Installs the official OpenCode linux-arm64 binary directly from the
+     * anomalyco/opencode GitHub release, pinned by version, size and SHA-256.
+     * There is no OpenCode overlay in the runtime-bundle release, so this
+     * follows the GitHub CLI pattern: verified download, extract the single
+     * `opencode` entry to a staging file, verify in the guest, then rename.
+     */
+    private suspend fun ensureOpenCodeInstalled(
+        proot: File,
+        fraction: Float,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+    ) {
+        if (isAgentInstalled(com.jarves.mh.model.AgentKind.OPENCODE)) return
+        check(!BuildConfig.OFFLINE_RUNTIME_BUNDLES) {
+            str(R.string.rt_install_github_needs_online)
+        }
+        writeResolver()
+        downloads.mkdirs()
+        val archive = File(downloads, "opencode-$OPENCODE_VERSION-linux-arm64.tar.gz")
+        val label = str(R.string.rt_install_downloading_version, "OpenCode", OPENCODE_VERSION)
+        downloadVerified(
+            OPENCODE_RELEASE_URL, archive, OPENCODE_RELEASE_SHA256,
+            expectedBytes = OPENCODE_RELEASE_BYTES,
+        ) { bytes, total ->
+            coroutineContext.ensureActive()
+            val ratio = if (total > 0L) bytes.toFloat() / total else 0f
+            onProgress(
+                RuntimeInstallProgress(
+                    message = label,
+                    fraction = fraction + ratio * (0.98f - fraction),
+                    downloadedBytes = bytes,
+                    totalBytes = total.takeIf { it > 0L },
+                    event = RuntimeInstallEvent.DOWNLOAD,
+                ),
+            )
+        }
+        onProgress(
+            RuntimeInstallProgress(
+                str(R.string.rt_install_installing_version, "OpenCode", OPENCODE_VERSION),
+                0.985f, indeterminate = true,
+            ),
+        )
+        val destination = File(rootfs, OPENCODE_GUEST_PATH.removePrefix("/"))
+        destination.parentFile?.mkdirs()
+        val staged = File(destination.parentFile, ".opencode-$OPENCODE_VERSION.installing")
+        var found = false
+        TarArchiveInputStream(GzipCompressorInputStream(BufferedInputStream(archive.inputStream()))).use { tar ->
+            var entry = tar.nextEntry
+            while (entry != null) {
+                if (entry.isFile && entry.name.removePrefix("./") == "opencode") {
+                    FileOutputStream(prepareArchiveTarget(staged)).use { output -> tar.copyTo(output) }
+                    found = true
+                    break
+                }
+                entry = tar.nextEntry
+            }
+        }
+        check(found) { "Official OpenCode archive did not contain the expected binary" }
+        Os.chmod(staged.absolutePath, 0b111101101)
+        val stagedGuestPath = "${OPENCODE_GUEST_PATH.substringBeforeLast('/')}/${staged.name}"
+        val reported = verifyGuest(
+            proot, "$stagedGuestPath --version",
+            str(R.string.rt_install_verify_failed, "OpenCode"),
+        )
+        check(reported.contains(OPENCODE_VERSION)) {
+            str(R.string.rt_install_verify_failed, "OpenCode")
+        }
+        Os.rename(staged.absolutePath, destination.absolutePath)
+        archive.delete()
+        opencodeMarker.writeText(OPENCODE_VERSION)
+        check(isAgentInstalled(com.jarves.mh.model.AgentKind.OPENCODE)) {
+            "The OpenCode installation is incomplete"
+        }
+    }
 
     private suspend fun ensureClaudeInstalled(
         proot: File,
@@ -2014,6 +2114,13 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
     private fun File.readTextOrNull(): String? = runCatching { readText().trim() }.getOrNull()
 
     companion object {
+        const val OPENCODE_GUEST_PATH = "/usr/local/bin/opencode"
+        const val OPENCODE_VERSION = "2.7.0"
+        private const val OPENCODE_RELEASE_URL =
+            "https://github.com/anomalyco/opencode/releases/download/v2.7.0/opencode-linux-arm64.tar.gz"
+        private const val OPENCODE_RELEASE_SHA256 =
+            "15ed34ebf68256a86b808ccbd99d32e9ab654186487c06d8199acb662edb498a"
+        private const val OPENCODE_RELEASE_BYTES = 128_954_484L
         const val AGY_GUEST_PATH = "/root/.local/bin/agy"
         const val GITHUB_CLI_GUEST_PATH = "/root/.local/bin/gh"
         internal const val AGY_MINIMUM_VERSION = "1.5.20"
