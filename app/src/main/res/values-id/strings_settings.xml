@@ -101,7 +101,7 @@
     <string name="st_tier_stable">Stabil</string>
     <string name="st_toggle_visibility">Alihkan visibilitas</string>
     <string name="st_token_name">Nama token</string>
-    <string name="st_tools_included_note">Node.js, npm, Git, dan Claude Code sudah termasuk.</string>
+    <string name="st_tools_included_note">Node.js, npm, Git, dan OpenCode sudah termasuk.</string>
     <string name="st_transfer_progress">%1$s dari %2$s</string>
     <string name="st_transfer_speed_eta">%1$s · tersisa %2$s</string>
     <string name="st_update_agent">Perbarui %1$s</string>

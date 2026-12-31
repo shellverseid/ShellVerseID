@@ -238,8 +238,8 @@
     <string name="provider_free"> FREE</string>
     <string name="provider_encrypted_locally">Encrypted locally</string>
     <string name="provider_endpoint_deepseek">DeepSeek Harness will connect through this API endpoint.</string>
-    <string name="provider_endpoint_translate">ShellVerseID will translate Claude Code requests for this provider.</string>
-    <string name="provider_endpoint_claude">Claude Code will connect through this API endpoint.</string>
+    <string name="provider_endpoint_translate">ShellVerseID will translate OpenCode requests for this provider.</string>
+    <string name="provider_endpoint_claude">OpenCode will connect through this API endpoint.</string>
     <string name="provider_fixed_by">Fixed by %1$s</string>
     <string name="provider_saved_key_placeholder">Saved securely — leave blank to keep it</string>
     <string name="provider_enter_key">Enter your API key</string>
@@ -248,7 +248,7 @@
     <string name="provider_model_help">Select an available model or enter an exact model ID.</string>
     <string name="provider_find_models">Find available models</string>
     <string name="provider_available_models_count">Available models (%1$d)</string>
-    <string name="provider_checking_settings">Checking API key, model, and Claude Code settings…</string>
+    <string name="provider_checking_settings">Checking API key, model, and OpenCode settings…</string>
     <string name="provider_checking">Checking</string>
     <string name="provider_claude_connect_desc">Connect a Claude Pro, Max, Team, or Enterprise subscription to Claude Code.</string>
     <string name="provider_claude_step_one">1. On a computer where Claude Code is installed, run:</string>

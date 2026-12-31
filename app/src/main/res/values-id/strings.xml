@@ -238,8 +238,8 @@
     <string name="provider_free"> GRATIS</string>
     <string name="provider_encrypted_locally">Dienkripsi secara lokal</string>
     <string name="provider_endpoint_deepseek">DeepSeek Harness akan terhubung melalui endpoint API ini.</string>
-    <string name="provider_endpoint_translate">ShellVerseID akan menerjemahkan permintaan Claude Code untuk provider ini.</string>
-    <string name="provider_endpoint_claude">Claude Code akan terhubung melalui endpoint API ini.</string>
+    <string name="provider_endpoint_translate">ShellVerseID akan menerjemahkan permintaan OpenCode untuk provider ini.</string>
+    <string name="provider_endpoint_claude">OpenCode akan terhubung melalui endpoint API ini.</string>
     <string name="provider_fixed_by">Ditetapkan oleh %1$s</string>
     <string name="provider_saved_key_placeholder">Tersimpan aman — kosongkan untuk mempertahankannya</string>
     <string name="provider_enter_key">Masukkan API key-mu</string>
@@ -248,7 +248,7 @@
     <string name="provider_model_help">Pilih model yang tersedia atau masukkan ID model yang tepat.</string>
     <string name="provider_find_models">Cari model yang tersedia</string>
     <string name="provider_available_models_count">Model yang tersedia (%1$d)</string>
-    <string name="provider_checking_settings">Memeriksa API key, model, dan pengaturan Claude Code…</string>
+    <string name="provider_checking_settings">Memeriksa API key, model, dan pengaturan OpenCode…</string>
     <string name="provider_checking">Memeriksa</string>
     <string name="provider_claude_connect_desc">Hubungkan langganan Claude Pro, Max, Team, atau Enterprise ke Claude Code.</string>
     <string name="provider_claude_step_one">1. Di komputer yang sudah terinstal Claude Code, jalankan:</string>

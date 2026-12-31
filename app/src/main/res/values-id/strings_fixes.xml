@@ -12,9 +12,9 @@
     <string name="git_push_done">Perubahan ter-push</string>
     <string name="git_push_failed">Push gagal. Periksa output terminal.</string>
     <string name="mcp_title">Server MCP</string>
-    <string name="mcp_none">Tidak ada. Tambahkan tools Anda sendiri untuk Claude Code.</string>
+    <string name="mcp_none">Tidak ada. Tambahkan tools Anda sendiri untuk OpenCode.</string>
     <string name="mcp_count">%1$d terkonfigurasi: %2$s</string>
-    <string name="mcp_help">Tempel konfigurasi MCP Claude Code (JSON yang sama seperti .mcp.json). Server berjalan di dalam lingkungan Linux privat, jadi perintahnya (misalnya npx atau uvx) harus terinstal di sana. Berlaku untuk tugas Claude Code baru.</string>
+    <string name="mcp_help">Tempel konfigurasi MCP OpenCode (JSON yang sama seperti .mcp.json). Server berjalan di dalam lingkungan Linux privat, jadi perintahnya (misalnya npx atau uvx) harus terinstal di sana. Berlaku untuk tugas OpenCode baru.</string>
     <string name="mcp_invalid_json">Itu bukan konfigurasi MCP yang valid. Setiap server membutuhkan \"command\" atau \"url\".</string>
     <string name="mcp_saved">Server MCP tersimpan</string>
     <string name="mcp_clear">Hapus semua</string>

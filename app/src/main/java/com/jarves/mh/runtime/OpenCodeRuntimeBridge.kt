@@ -127,7 +127,7 @@ class OpenCodeRuntimeBridge(
             )
             val request = skillSession?.prompt(prompt, selectedSkill) ?: prompt
             val contextPrompt = buildContextPrompt(request, conversationHistory, guestWorkspacePath, projectKind)
-            val model = provider.model.ifBlank { provider.kind.defaultModel }
+            val model = openCodeModelId(provider.model.ifBlank { provider.kind.defaultModel })
             val command = listOf(
                 RuntimeInstaller.OPENCODE_GUEST_PATH, "run",
                 "--standalone", "--auto", "--format", "json",
@@ -148,6 +148,11 @@ class OpenCodeRuntimeBridge(
                 emulateHardLinks = false,
             )
             activeProcess = process
+            // Close stdin: `opencode run` treats a non-TTY stdin as piped
+            // prompt input and waits for EOF before doing anything, which
+            // hung every chat in "Think" with no event ever arriving (the
+            // Claude bridge closes stdin for the same reason).
+            runCatching { process.outputStream.close() }
             if (userStopRequested) process.destroy()
             val result = streamEvents(process, sessionId)
             val exit = process.waitFor()
@@ -202,6 +207,7 @@ class OpenCodeRuntimeBridge(
         var failure = ""
         val diagnosticLines = ArrayDeque<String>()
         var reasoningBlock = 0L
+        var lastActivityAt = System.currentTimeMillis()
 
         suspend fun handle(line: String) {
             val trimmed = line.trim()
@@ -244,9 +250,25 @@ class OpenCodeRuntimeBridge(
         while (process.isAlive || nativeProcess.outputFile.length() > outputOffset) {
             val available = nativeProcess.outputFile.length() - outputOffset
             if (available <= 0) {
+                // A provider that stops sending events (queued free tiers do
+                // this) must fail with a clear message instead of hanging
+                // the chat forever. Long tool runs still emit events when
+                // they finish, and four silent minutes is beyond any
+                // reasonable single step on a phone.
+                if (process.isAlive &&
+                    System.currentTimeMillis() - lastActivityAt > IDLE_TIMEOUT_MS
+                ) {
+                    failure = "The provider stopped responding for " +
+                        "${IDLE_TIMEOUT_MS / 60_000} minutes, so the task was stopped. " +
+                        "Free or queued endpoints can be very slow with coding agents; " +
+                        "try again or switch provider/model in Settings."
+                    process.destroy()
+                    break
+                }
                 delay(50)
                 continue
             }
+            lastActivityAt = System.currentTimeMillis()
             val bytes = ByteArray(minOf(available, 64L * 1024).toInt())
             val count = RandomAccessFile(nativeProcess.outputFile, "r").use { file ->
                 file.seek(outputOffset)
@@ -526,6 +548,7 @@ class OpenCodeRuntimeBridge(
         private const val MAX_CONVERSATION_HISTORY_CHARACTERS = 160_000
         private const val MAX_EVENT_LINE_CHARS = 1_000_000
         private const val MAX_REASONING_SUMMARY = 2_000
+        private const val IDLE_TIMEOUT_MS = 4 * 60_000L
     }
 }
 
@@ -576,13 +599,19 @@ internal fun openCodeRouteForProfile(profile: ProviderProfile): OpenCodeRoute {
     }
 }
 
+/**
+ * Model discovery on some endpoints (Gemini's native list) returns IDs with a
+ * `models/` prefix, but the OpenAI-compatible surface expects the bare ID.
+ */
+internal fun openCodeModelId(raw: String): String = raw.trim().removePrefix("models/")
+
 /** Pure opencode.json body (native V2 shape) so the contract is unit-testable. */
 internal fun buildOpenCodeConfig(
     profile: ProviderProfile,
     mcpServers: Map<String, JSONObject> = emptyMap(),
 ): String {
     val route = openCodeRouteForProfile(profile)
-    val model = profile.model.ifBlank { profile.kind.defaultModel }
+    val model = openCodeModelId(profile.model.ifBlank { profile.kind.defaultModel })
     val provider = JSONObject()
         .put("name", profile.kind.title)
         .put("env", JSONArray(listOf(OpenCodeRuntimeBridge.KEY_ENV)))

@@ -51,7 +51,7 @@ enum class ProviderKind(
         fixedBaseUrl = true,
         fixedProtocol = true,
     ),
-    CUSTOM("Custom API", "Anthropic-compatible endpoint", ProviderProtocol.ANTHROPIC_GATEWAY, "", "", true),
+    CUSTOM("Custom API", "Your own endpoint, any protocol", ProviderProtocol.ANTHROPIC_GATEWAY, "", "", true),
 }
 
 /**

@@ -27,7 +27,7 @@
     <string name="vm_preparing_workspace">Menyiapkan workspace coding pribadi Anda</string>
     <string name="vm_setup_paused">Penyiapan dijeda</string>
     <string name="vm_opening_workspace">Membuka workspace pribadi Anda</string>
-    <string name="vm_initialization_failed">Inisialisasi Claude Code gagal</string>
+    <string name="vm_initialization_failed">Inisialisasi OpenCode gagal</string>
     <string name="vm_installer_start_failed">Tidak bisa memulai penginstal Android</string>
     <string name="vm_update_download_failed">Unduhan pembaruan gagal</string>
     <string name="vm_setup_offline">Hubungkan ke Wi-Fi atau data seluler, lalu coba lagi. Internet diperlukan untuk menyelesaikan penyiapan pertama.</string>
@@ -183,7 +183,7 @@
         <item quantity="one">Hanya %1$d file lagi yang bisa ditambahkan</item>
         <item quantity="other">Hanya %1$d file lagi yang bisa ditambahkan</item>
     </plurals>
-    <string name="vm_claude_hello">Meminta Claude Code membalas…</string>
+    <string name="vm_claude_hello">Meminta OpenCode membalas…</string>
     <string name="vm_claude_working">Langganan Claude berfungsi!</string>
     <string name="ws_terminal_leave_title">Terminal masih berjalan</string>
     <string name="ws_terminal_leave_body">“%1$s” masih berjalan di terminal.</string>
