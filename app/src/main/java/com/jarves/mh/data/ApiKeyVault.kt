@@ -100,36 +100,44 @@ class ApiKeyVault(context: Context) {
         return result
     }
 
-    /** Replaces every saved key with [backup], re-encrypting each with this device's Keystore key. */
+    /**
+     * Replaces every saved key with [backup], re-encrypting each with this device's Keystore key.
+     * The backup is fully parsed and encrypted before anything is touched, and the
+     * replacement lands in a single commit, so a damaged backup cannot delete the
+     * keys already on this phone.
+     */
     @Synchronized
     fun importAll(backup: JSONObject) {
-        preferences.edit().clear().commit()
-        backup.keys().forEach { providerId ->
-            val keys = backup.optJSONArray(providerId) ?: return@forEach
-            val entries = mutableListOf<ApiKeyInfo>()
-            var activeId: String? = null
-            for (index in 0 until keys.length()) {
-                val item = keys.optJSONObject(index) ?: continue
-                val id = item.optString("id").ifBlank { UUID.randomUUID().toString() }
-                val secret = item.optString("secret")
-                if (secret.isBlank()) continue
-                putEncrypted(secretKey(providerId, id), secret)
-                entries += ApiKeyInfo(id, item.optString("name").ifBlank { "API key" })
-                if (item.optBoolean("active")) activeId = id
+        val parsed = parseApiKeyBackup(backup)
+        val editor = preferences.edit().clear()
+        parsed.forEach { (providerId, entries) ->
+            entries.forEach { entry ->
+                val (iv, value) = encrypt(entry.secret)
+                val storageId = secretKey(providerId, entry.id)
+                editor.putString("$storageId.iv", iv)
+                editor.putString("$storageId.value", value)
             }
-            if (entries.isEmpty()) return@forEach
-            savePool(providerId, entries)
-            setActiveId(providerId, activeId ?: entries.first().id)
+            val pool = JSONArray()
+            entries.forEach { pool.put(JSONObject().put("id", it.id).put("name", it.name)) }
+            editor.putString(poolKey(providerId), pool.toString())
+            editor.putString(activeKey(providerId), entries.first { it.isActive }.id)
         }
+        check(editor.commit()) { "Could not save imported API keys" }
     }
 
-    private fun putEncrypted(storageId: String, secret: String) {
+    private fun encrypt(secret: String): Pair<String, String> {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(cleanSecret(secret).toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv, Base64.NO_WRAP) to
+            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+    }
+
+    private fun putEncrypted(storageId: String, secret: String) {
+        val (iv, value) = encrypt(secret)
         preferences.edit()
-            .putString("$storageId.iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString("$storageId.value", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString("$storageId.iv", iv)
+            .putString("$storageId.value", value)
             .apply()
     }
 
@@ -225,3 +233,37 @@ class ApiKeyVault(context: Context) {
 data class ApiKeyInfo(val id: String, val name: String, val isActive: Boolean = false)
 
 data class ApiKeyCredential(val id: String, val name: String, val secret: String, val isActive: Boolean)
+
+internal data class ParsedApiKey(val id: String, val name: String, val secret: String, val isActive: Boolean)
+
+/**
+ * Validates a secrets backup without touching stored keys. Throws when the
+ * backup names providers but contains no usable key, so callers keep the
+ * existing keys instead of replacing them with nothing. An empty object is
+ * a valid "no keys" backup.
+ */
+internal fun parseApiKeyBackup(backup: JSONObject): Map<String, List<ParsedApiKey>> {
+    val result = linkedMapOf<String, List<ParsedApiKey>>()
+    backup.keys().forEach { providerId ->
+        val keys = backup.optJSONArray(providerId)
+            ?: throw IllegalArgumentException("Damaged API key backup")
+        val entries = mutableListOf<ParsedApiKey>()
+        val seenIds = mutableSetOf<String>()
+        var activeId: String? = null
+        for (index in 0 until keys.length()) {
+            val item = keys.optJSONObject(index) ?: throw IllegalArgumentException("Damaged API key backup")
+            val secret = item.optString("secret")
+            if (secret.isBlank()) continue
+            var id = item.optString("id").ifBlank { UUID.randomUUID().toString() }
+            while (!seenIds.add(id)) id = UUID.randomUUID().toString()
+            entries += ParsedApiKey(id, item.optString("name").ifBlank { "API key" }, secret, false)
+            if (item.optBoolean("active")) activeId = id
+        }
+        if (entries.isNotEmpty()) {
+            val chosen = activeId ?: entries.first().id
+            result[providerId] = entries.map { it.copy(isActive = it.id == chosen) }
+        }
+    }
+    require(backup.length() == 0 || result.isNotEmpty()) { "Damaged API key backup" }
+    return result
+}

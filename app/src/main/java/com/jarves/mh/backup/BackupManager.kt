@@ -196,50 +196,75 @@ class BackupManager(
                 }
             }
 
-            // Everything is verified and on disk. From here on the restore must not stop halfway.
+            // Everything is verified and on disk. Apply with a rollback journal:
+            // project files, secrets, and pending home files go first, prefs
+            // (the commit point that makes restored projects visible) last.
+            // Any failure before prefs land undoes the earlier steps, so the
+            // phone keeps either the old state or the restored one, not a mix.
             progress(BackupProgress(BackupStage.APPLYING, total, total, files))
             val currentPrefs = stores.exportPrefs()
             val merged = JSONArray()
             projects(currentPrefs).forEach { merged.put(it) }
             val usedIds = projects(currentPrefs).mapTo(mutableSetOf()) { it.optString("id") }
+            val journal = RestoreJournal(staging)
             var added = 0
-            projects(restoredPrefs).forEach { project ->
-                val oldId = project.optString("id")
-                if (oldId.isBlank() || !isSafeId(oldId)) return@forEach
-                val copy = oldId in usedIds
-                val newId = if (copy) UUID.randomUUID().toString() else oldId
-                usedIds += newId
-                val entry = JSONObject(project.toString()).put("id", newId)
-                if (copy) {
-                    entry.put("name", project.optString("name") + restoredNameSuffix)
-                    entry.remove("slug") // Re-derived from the new name; the loader keeps slugs unique.
-                }
-                moveProject(staging, oldId, newId)
-                merged.put(entry)
-                added++
-            }
-
-            val finalPrefs = if (includeSettings) restoredPrefs else currentPrefs
-            if (includeSettings) {
-                // Keep agent sessions of the projects that were already on this phone.
-                currentPrefs.keys().forEach { key ->
-                    if (key.startsWith("agent_conversation_") && !finalPrefs.has(key)) finalPrefs.put(key, currentPrefs.get(key))
-                }
-            }
-            finalPrefs.put("projects_json", JSONObject().put("t", "string").put("v", merged.toString()))
-            stores.importPrefs(finalPrefs)
-
             var homePending = false
-            if (includeSettings) {
-                secrets?.let(stores::importSecrets)
-                val stagedHome = File(staging, HOME_PREFIX)
-                if (stagedHome.isDirectory) {
-                    val pending = File(filesDir, PENDING_HOME_DIR)
-                    pending.deleteRecursively()
-                    pending.parentFile?.mkdirs()
-                    check(stagedHome.renameTo(pending)) { "Could not save Linux login files" }
-                    homePending = !applyPendingHome(filesDir)
+            try {
+                projects(restoredPrefs).forEach { project ->
+                    val oldId = project.optString("id")
+                    if (oldId.isBlank() || !isSafeId(oldId)) return@forEach
+                    val copy = oldId in usedIds
+                    val newId = if (copy) UUID.randomUUID().toString() else oldId
+                    usedIds += newId
+                    val entry = JSONObject(project.toString()).put("id", newId)
+                    if (copy) {
+                        entry.put("name", project.optString("name") + restoredNameSuffix)
+                        entry.remove("slug") // Re-derived from the new name; the loader keeps slugs unique.
+                    }
+                    moveProject(staging, oldId, newId, journal)
+                    merged.put(entry)
+                    added++
                 }
+
+                if (includeSettings) {
+                    secrets?.let { restoredSecrets ->
+                        journal.previousSecrets = stores.exportSecrets()
+                        stores.importSecrets(restoredSecrets)
+                        journal.secretsApplied = true
+                    }
+                    val stagedHome = File(staging, HOME_PREFIX)
+                    if (stagedHome.isDirectory) {
+                        val pending = File(filesDir, PENDING_HOME_DIR)
+                        if (pending.exists()) {
+                            val aside = File(staging, "rollback-pending-home")
+                            check(pending.renameTo(aside)) { "Could not save Linux login files" }
+                            journal.previousPendingHome = aside
+                        }
+                        pending.parentFile?.mkdirs()
+                        check(stagedHome.renameTo(pending)) { "Could not save Linux login files" }
+                        journal.pendingHomeApplied = true
+                        homePending = !applyPendingHome(filesDir)
+                        if (!homePending) {
+                            // Login files already copied into /root; the pending
+                            // copy is gone, so this step can no longer roll back.
+                            journal.pendingHomeApplied = false
+                            journal.previousPendingHome = null
+                        }
+                    }
+                }
+
+                val finalPrefs = if (includeSettings) restoredPrefs else currentPrefs
+                if (includeSettings) {
+                    // Keep agent sessions of the projects that were already on this phone.
+                    currentPrefs.keys().forEach { key ->
+                        if (key.startsWith("agent_conversation_") && !finalPrefs.has(key)) finalPrefs.put(key, currentPrefs.get(key))
+                    }
+                }
+                finalPrefs.put("projects_json", JSONObject().put("t", "string").put("v", merged.toString()))
+                stores.importPrefs(finalPrefs)
+            } catch (failure: Throwable) {
+                journal.rollback(stores, filesDir)
+                throw failure
             }
             return BackupSummary(added, files, done, includeSettings && secrets != null, homePending)
         } finally {
@@ -247,8 +272,42 @@ class BackupManager(
         }
     }
 
-    /** Moves one project's staged data into place under [newId]. */
-    private fun moveProject(staging: File, oldId: String, newId: String) {
+    /** Undo log for the apply phase of [restore]; see the comment there. */
+    private class RestoreJournal(private val staging: File) {
+        val movedDestinations = mutableListOf<File>()
+        val leftovers = mutableListOf<Pair<File, File>>() // destination -> set-aside copy
+        var previousSecrets: JSONObject? = null
+        var secretsApplied = false
+        var previousPendingHome: File? = null
+        var pendingHomeApplied = false
+
+        fun rollback(stores: BackupStores, filesDir: File) {
+            runCatching {
+                if (pendingHomeApplied) {
+                    File(filesDir, PENDING_HOME_DIR).deleteRecursively()
+                    previousPendingHome?.let { aside ->
+                        val pending = File(filesDir, PENDING_HOME_DIR)
+                        pending.parentFile?.mkdirs()
+                        aside.renameTo(pending)
+                    }
+                }
+            }
+            if (secretsApplied) {
+                previousSecrets?.let { runCatching { stores.importSecrets(it) } }
+            }
+            movedDestinations.asReversed().forEach { it.deleteRecursively() }
+            leftovers.forEach { (destination, aside) ->
+                runCatching {
+                    destination.deleteRecursively()
+                    destination.parentFile?.mkdirs()
+                    if (!aside.renameTo(destination)) aside.copyRecursively(destination, overwrite = true)
+                }
+            }
+        }
+    }
+
+    /** Moves one project's staged data into place under [newId], journaling for rollback. */
+    private fun moveProject(staging: File, oldId: String, newId: String, journal: RestoreJournal) {
         val staged = File(staging, FILES_PREFIX)
         listOf(
             "workspaces/$oldId" to "workspaces/$newId",
@@ -260,13 +319,28 @@ class BackupManager(
             val source = File(staged, from)
             val destination = File(filesDir, to)
             if (!source.exists()) return@forEach
-            destination.deleteRecursively() // Only a leftover with no project entry can sit here.
+            if (destination.exists()) {
+                // Only a leftover with no project entry can sit here; set it
+                // aside instead of deleting so rollback can put it back.
+                val aside = File(staging, "rollback/${journal.leftovers.size}")
+                aside.parentFile?.mkdirs()
+                check(destination.renameTo(aside) || destination.copyRecursively(aside, overwrite = true)) {
+                    "Could not restore $to"
+                }
+                if (destination.exists()) destination.deleteRecursively()
+                journal.leftovers += destination to aside
+            }
             destination.parentFile?.mkdirs()
+            journal.movedDestinations += destination
             if (!source.renameTo(destination)) {
                 check(source.copyRecursively(destination, overwrite = true)) { "Could not restore $to" }
             }
         }
-        File(filesDir, "workspaces/$newId").mkdirs()
+        val workspace = File(filesDir, "workspaces/$newId")
+        if (!workspace.exists()) {
+            journal.movedDestinations += workspace
+            workspace.mkdirs()
+        }
     }
 
     private fun projects(prefs: JSONObject): List<JSONObject> = runCatching {

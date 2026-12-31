@@ -208,4 +208,33 @@ class BackupManagerTest {
         } catch (_: InvalidBackupException) {
         }
     }
+
+    @Test
+    fun `failure while applying rolls back projects and secrets`() {
+        val (source, stores) = sourceApp()
+        val bytes = backup(source, stores, "hunter22")
+        val target = temp.newFolder("target")
+        target.write("workspaces/old/file.txt", "old project")
+        val failingStores = object : BackupStores {
+            var prefs = projectsPrefs("old")
+            var secrets = JSONObject().put("PHONE", JSONArray().put(JSONObject().put("id", "k").put("secret", "keep")))
+            override fun exportPrefs() = prefs
+            override fun importPrefs(prefs: JSONObject) { throw java.io.IOException("disk full") }
+            override fun exportSecrets() = secrets
+            override fun importSecrets(secrets: JSONObject) { this.secrets = secrets }
+        }
+        try {
+            BackupManager(target, failingStores, "1.0.9", 10)
+                .restore(ByteArrayInputStream(bytes), "hunter22".toCharArray(), includeSettings = true)
+            fail("expected apply failure")
+        } catch (_: java.io.IOException) {
+        }
+        // Nothing from the backup is left behind; the old state is intact.
+        assertFalse(File(target, "workspaces/p1").exists())
+        assertFalse(File(target, "chats/p1").exists())
+        assertEquals("old project", File(target, "workspaces/old/file.txt").readText())
+        assertTrue(failingStores.secrets.has("PHONE"))
+        assertFalse(failingStores.secrets.has("ANTHROPIC"))
+        assertFalse(File(target, "restore-staging").exists())
+    }
 }
