@@ -34,6 +34,9 @@ data class LocalGgufMessages(
         "No local model is selected. Import a .gguf model and select it first.",
     val nativeUnavailable: String =
         "The local llama.cpp engine is not available in this build.",
+    val cpuUnsupported: String =
+        "This phone's CPU does not support the dotprod instruction the local " +
+            "engine needs. Local GGUF chat is unavailable on this device.",
     val modelLoadFailed: (modelName: String) -> String = { modelName ->
         "Could not load local model \"$modelName\". " +
             "The file may be corrupt, unsupported, or too large for this device."
@@ -115,6 +118,10 @@ class LocalGgufBridge(
     ) {
         if (!LlamaNative.isAvailable) {
             eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.nativeUnavailable))
+            return
+        }
+        if (!cpuSupportsDotProd()) {
+            eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.cpuUnsupported))
             return
         }
         val model = store.activeModel()
@@ -423,3 +430,21 @@ object ChatPromptBuilder {
         append('"')
     }
 }
+
+/**
+ * The native engine is compiled for armv8.2-a+dotprod. Executing it on a CPU
+ * without dotprod (Cortex-A53/A72/A73 class) would SIGILL, so check the
+ * kernel-reported feature flags before the first native call. Unknown or
+ * unreadable cpuinfo is treated as supported: every phone since ~2019 has
+ * dotprod, and refusing on a parse miss would break working devices.
+ */
+internal fun cpuSupportsDotProd(cpuInfo: String? = readCpuInfo()): Boolean {
+    if (cpuInfo.isNullOrBlank()) return true
+    val features = cpuInfo.lineSequence()
+        .firstOrNull { it.startsWith("Features", ignoreCase = true) }
+        ?: return true
+    return features.split(Regex("\\s+")).any { it == "asimddp" }
+}
+
+private fun readCpuInfo(): String? =
+    runCatching { java.io.File("/proc/cpuinfo").readText() }.getOrNull()

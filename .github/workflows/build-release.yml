@@ -66,20 +66,6 @@ jobs:
           path: app/build/outputs/apk/online/debug/*.apk
           if-no-files-found: error
 
-      - name: Build GGUF clone APK (side-by-side flavor)
-        env:
-          MH_UPLOAD_STORE_PASSWORD: ${{ secrets.MH_UPLOAD_STORE_PASSWORD }}
-          MH_UPLOAD_KEY_ALIAS: ${{ secrets.MH_UPLOAD_KEY_ALIAS }}
-          MH_UPLOAD_KEY_PASSWORD: ${{ secrets.MH_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew assembleGgufRelease --stacktrace
-
-      - name: Upload GGUF clone APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: shellverseid-gguf-apk
-          path: app/build/outputs/apk/gguf/release/*.apk
-          if-no-files-found: error
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

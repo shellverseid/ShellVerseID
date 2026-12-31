@@ -166,11 +166,12 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
-# GGML_NATIVE=OFF with no GGML_CPU_ARM_ARCH compiles the portable armv8-a
-# baseline: runs on every arm64 device but without dotprod/i8mm kernels
-# (noticeably slower). To trade old-device compatibility for speed, set e.g.
-#   set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
-# Devices without dotprod (Cortex-A53/A72/A73 class) would then SIGILL.
+set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+# armv8.2-a+dotprod+fp16 enables the dotprod kernels that make quantized
+# inference noticeably faster on modern phones. Devices without dotprod
+# (Cortex-A53/A72/A73 class) must never execute this code: LocalGgufBridge
+# checks /proc/cpuinfo for asimddp before the first native call and refuses
+# with a message instead of SIGILL.
 
 # Static llama/ggml archives are linked into a shared library, so they must
 # be position-independent. The NDK clang defaults to PIC, but do not rely
