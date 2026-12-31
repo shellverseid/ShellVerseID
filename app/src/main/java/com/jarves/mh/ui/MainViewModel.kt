@@ -899,7 +899,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         _state.update { it.copy(projectTerminalCwd = projectGuestRoot(project), toastMessage = str(R.string.git_push_started)) }
         // Git moves received objects out of quarantine, so they must be real hard links.
-        runProjectTerminalCommand("bash $scriptPath", emulateHardLinks = false) { exitCode ->
+        runProjectTerminalCommand("bash $scriptPath", emulateHardLinks = false, extraEnvironment = githubCliEnvironment()) { exitCode ->
             _state.update {
                 it.copy(toastMessage = if (exitCode == 0) str(R.string.git_push_done) else str(R.string.git_push_failed))
             }
@@ -919,6 +919,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun runProjectTerminalCommand(
         command: String,
         emulateHardLinks: Boolean = true,
+        extraEnvironment: Map<String, String> = emptyMap(),
         onFinished: ((Int) -> Unit)? = null,
     ) {
         val project = _state.value.activeProject ?: return
@@ -939,7 +940,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { runProjectTerminalProcess(project.id, command, startingCwd, emulateHardLinks) }
+                runCatching { runProjectTerminalProcess(project.id, command, startingCwd, emulateHardLinks, extraEnvironment) }
                     .getOrElse { error ->
                         ProjectTerminalResult(
                             output = str(R.string.vm_terminal_error, error.message ?: error::class.java.simpleName),
@@ -1142,6 +1143,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         command: String,
         cwd: String,
         emulateHardLinks: Boolean,
+        extraEnvironment: Map<String, String> = emptyMap(),
     ): ProjectTerminalResult {
         if (!installer.isInstalled()) return ProjectTerminalResult(str(R.string.vm_linux_not_ready), 1, cwd)
         val installed = installer.installedRuntime()
@@ -1163,7 +1165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             proot = installed.proot,
             rootfs = installed.rootfs,
             workspace = workspace,
-            environment = emptyMap(),
+            environment = extraEnvironment,
             guestCommand = listOf("/usr/bin/bash", "-lc", script),
             guestWorkspacePath = guestWorkspacePath,
             emulateHardLinks = emulateHardLinks,
@@ -3650,6 +3652,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             "GH_PROMPT_DISABLED" to "1",
                             "GH_NO_UPDATE_NOTIFIER" to "1",
                         )
+                        if (useGitHubCli) {
+                            vault.get(GITHUB_TOKEN_VAULT_ID)?.takeIf(String::isNotBlank)
+                                ?.let { environment["GH_TOKEN"] = it }
+                        }
                         val installed = installer.installedRuntime()
                         val command = if (useGitHubCli && repositoryName != null) {
                             buildList {
@@ -3797,6 +3803,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         githubAuthProcess = null
                         outputFile.delete()
                     }
+                    migrateGitHubTokenToVault()
                     githubAccountLogin() ?: error(str(R.string.vm_github_account_unknown))
                 }
             }
@@ -3882,8 +3889,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         addAll(listOf("auth", "logout", "--hostname", "github.com"))
                         login?.takeIf(String::isNotBlank)?.let { addAll(listOf("--user", it)) }
                     }
-                    val output = runGitHubCli(command)
-                    check(output.first == 0) { output.second.lineSequence().lastOrNull { it.isNotBlank() } ?: str(R.string.vm_github_logout_failed) }
+                    runCatching { runGitHubCli(command) }
+                    vault.remove(GITHUB_TOKEN_VAULT_ID)
+                    runCatching { githubHostsFile().delete() }
                 }
             }
             result.onSuccess {
@@ -3906,6 +3914,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun refreshGitHubConnection() = withContext(Dispatchers.IO) {
         if (!installer.isGitHubCliInstalled()) return@withContext
+        runCatching { migrateGitHubTokenToVault() }
         val login = runCatching { githubAccountLogin() }.getOrNull()
         if (login.isNullOrBlank()) {
             preferences.githubLogin = ""
@@ -3922,13 +3931,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun githubCliEnvironment(): Map<String, String> = mapOf(
-        "GH_PROMPT_DISABLED" to "1",
-        "GH_NO_UPDATE_NOTIFIER" to "1",
-        // Android PRoot has no Secret Service. This keeps the official gh-owned
-        // credential in PocketDev's private Linux home instead of exporting it.
-        "BROWSER" to "/bin/false",
-    )
+    private fun githubCliEnvironment(): Map<String, String> = buildMap {
+        put("GH_PROMPT_DISABLED", "1")
+        put("GH_NO_UPDATE_NOTIFIER", "1")
+        put("BROWSER", "/bin/false")
+        // The token lives in the AndroidKeyStore-backed vault, not in the
+        // agent-readable rootfs. It is only handed to gh processes the app
+        // itself starts, via the environment.
+        vault.get(GITHUB_TOKEN_VAULT_ID)?.takeIf(String::isNotBlank)?.let { put("GH_TOKEN", it) }
+    }
+
+    private fun githubHostsFile(): File =
+        File(installer.installedRuntime().rootfs, "root/.config/gh/hosts.yml")
+
+    /**
+     * Moves a gh token out of the plaintext hosts.yml that
+     * `gh auth login --insecure-storage` writes (Android PRoot has no Secret
+     * Service) into the encrypted vault, then deletes the plaintext file.
+     * Also migrates logins made before this change and hosts.yml files that
+     * arrive through a restored backup.
+     */
+    private fun migrateGitHubTokenToVault() {
+        val hosts = runCatching { githubHostsFile() }.getOrNull() ?: return
+        if (!hosts.isFile) return
+        val (exit, output) = runGitHubCli(listOf("auth", "token", "--hostname", "github.com"))
+        val token = output.lineSequence().lastOrNull { it.isNotBlank() }?.trim()
+        if (exit == 0 && !token.isNullOrBlank()) {
+            vault.put(GITHUB_TOKEN_VAULT_ID, token)
+            hosts.delete()
+        }
+    }
 
     private fun runGitHubCli(arguments: List<String>): Pair<Int, String> {
         check(installer.isGitHubCliInstalled()) { str(R.string.vm_github_cli_missing) }
@@ -5717,6 +5749,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val MAX_IMPORTED_PROJECT_BYTES = 8L * 1024L * 1024L * 1024L
         private const val MAX_IMPORTED_ZIP_ENTRIES = 100_000
         private const val LEGACY_GITHUB_TOKEN_KEY = "GITHUB_APP"
+        private const val GITHUB_TOKEN_VAULT_ID = "GITHUB_CLI_TOKEN"
         private const val GITHUB_DEVICE_URL = "https://github.com/login/device"
         private val GITHUB_DEVICE_CODE = Regex("\\b[A-Z0-9]{4}-[A-Z0-9]{4}\\b")
         private const val TEST_PROVIDER_DEFAULTS_VERSION = 1
