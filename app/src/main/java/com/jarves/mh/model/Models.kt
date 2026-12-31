@@ -123,22 +123,53 @@ fun inferredDshApiForUrl(baseUrl: String): String {
     val normalized = baseUrl.trim().trimEnd('/').lowercase(Locale.ROOT)
     return when {
         normalized.endsWith("/responses") -> "openai-responses"
-        "/anthropic" in normalized || "api.anthropic.com" in normalized -> "anthropic-messages"
-        normalized.endsWith("/v1") -> "openai-completions"
+        normalized.endsWith("/chat/completions") -> "openai-completions"
+        "/anthropic" in normalized || "api.anthropic.com" in normalized ||
+            normalized.endsWith("/messages") -> "anthropic-messages"
+        // OpenAI-compatible gateways commonly expose a versioned root (…/v1) or an
+        // explicit OpenAI root such as Gemini's …/v1beta/openai. The latter used to
+        // fall through to Anthropic and silently overwrite the user's picker choice.
+        normalized.endsWith("/v1") || normalized.endsWith("/openai") -> "openai-completions"
         else -> "anthropic-messages"
     }
 }
 
-/** Resolves the protocol DeepSeek Harness will actually use for this saved profile. */
+/** Canonical gateway-protocol id, or null when a stored value is not a known protocol. */
+fun normalizedGatewayApi(value: String): String? = when (value.trim().lowercase(Locale.ROOT)) {
+    "anthropic-messages" -> "anthropic-messages"
+    "openai-completions" -> "openai-completions"
+    "openai-responses" -> "openai-responses"
+    else -> null
+}
+
+/**
+ * Resolves the wire protocol that will actually be used for this saved profile.
+ *
+ * A protocol the user picked for a selectable gateway provider (Custom API, Kimi)
+ * is part of the provider profile, not of one coding agent: validation, model
+ * discovery and both agent runtimes must honour the same choice. Previously the
+ * choice was only honoured for DeepSeek Harness, so the same profile silently
+ * fell back to the provider's Anthropic default everywhere else.
+ */
+@Suppress("UNUSED_PARAMETER") // agent kept for call-site clarity; protocol belongs to the profile
 fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): ProviderProtocol {
-    if (agent != AgentKind.DEEPSEEK_HARNESS || profile.kind !in DSH_PROTOCOL_PROVIDERS) {
+    if (profile.kind.fixedProtocol) {
+        return when (defaultDshApiForProvider(profile.kind)) {
+            "openai-completions" -> ProviderProtocol.OPENAI_CHAT
+            "openai-responses" -> ProviderProtocol.OPENAI_RESPONSES
+            else -> profile.kind.protocol
+        }
+    }
+    if (profile.kind !in DSH_PROTOCOL_PROVIDERS) {
         return profile.kind.protocol
     }
-    val api = if (profile.kind.fixedProtocol) defaultDshApiForProvider(profile.kind) else profile.dshApi
-    return when (api) {
+    return when (normalizedGatewayApi(profile.dshApi)) {
         "openai-completions" -> ProviderProtocol.OPENAI_CHAT
         "openai-responses" -> ProviderProtocol.OPENAI_RESPONSES
-        else -> ProviderProtocol.ANTHROPIC_GATEWAY
+        "anthropic-messages" -> ProviderProtocol.ANTHROPIC_GATEWAY
+        // Blank/unknown stored values keep the provider's own default instead of
+        // inventing a protocol; the picker only ever writes the three ids above.
+        else -> profile.kind.protocol
     }
 }
 

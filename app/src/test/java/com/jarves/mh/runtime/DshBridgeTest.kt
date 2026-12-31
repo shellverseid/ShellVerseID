@@ -410,18 +410,35 @@ class AgentProviderPresetTest {
         assertEquals("openai-completions", inferredDshApiForUrl("https://api.example.com/v1/"))
         assertEquals("anthropic-messages", inferredDshApiForUrl("https://api.example.com/anthropic"))
         assertEquals("openai-responses", inferredDshApiForUrl("https://api.example.com/v1/responses"))
+        assertEquals("openai-completions", inferredDshApiForUrl("https://generativelanguage.googleapis.com/v1beta/openai/"))
+        assertEquals("openai-completions", inferredDshApiForUrl("https://api.example.com/v1/chat/completions"))
+        assertEquals("anthropic-messages", inferredDshApiForUrl("https://api.example.com/v1/messages"))
     }
 
     @Test
-    fun deepSeekHarnessValidationUsesSelectedCustomProtocol() {
+    fun selectedCustomProtocolIsHonouredForEveryAgent() {
         val profile = ProviderProfile(
             ProviderKind.CUSTOM,
-            baseUrl = "https://api.example.com/v1",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
             model = "model",
             dshApi = "openai-completions",
         )
+        // Regression: the picker choice used to be honoured only for DeepSeek
+        // Harness and silently fell back to Anthropic everywhere else.
         assertEquals(ProviderProtocol.OPENAI_CHAT, providerProtocolForAgent(profile, AgentKind.DEEPSEEK_HARNESS))
-        assertEquals(ProviderProtocol.ANTHROPIC_GATEWAY, providerProtocolForAgent(profile, AgentKind.CLAUDE_CODE))
+        assertEquals(ProviderProtocol.OPENAI_CHAT, providerProtocolForAgent(profile, AgentKind.CLAUDE_CODE))
+        assertEquals(
+            ProviderProtocol.OPENAI_RESPONSES,
+            providerProtocolForAgent(profile.copy(dshApi = " OpenAI-Responses "), AgentKind.CLAUDE_CODE),
+        )
+        assertEquals(
+            ProviderProtocol.ANTHROPIC_GATEWAY,
+            providerProtocolForAgent(profile.copy(dshApi = "anthropic-messages"), AgentKind.CLAUDE_CODE),
+        )
+        assertEquals(
+            ProviderProtocol.ANTHROPIC_GATEWAY,
+            providerProtocolForAgent(profile.copy(dshApi = "not-a-protocol"), AgentKind.CLAUDE_CODE),
+        )
     }
 
     @Test

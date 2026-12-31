@@ -235,7 +235,9 @@ import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
+import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.inferredDshApiForUrl
+import com.jarves.mh.model.normalizedGatewayApi
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
@@ -2767,6 +2769,13 @@ private fun ProviderSetupScreen(
     var baseUrl by rememberSaveable { mutableStateOf(initial.baseUrl.ifBlank { initial.kind.defaultBaseUrl }) }
     var model by rememberSaveable { mutableStateOf(initial.model.ifBlank { initial.kind.defaultModel }) }
     var dshApi by rememberSaveable { mutableStateOf(initial.dshApi.ifBlank { "anthropic-messages" }) }
+    var dshApiManuallySelected by rememberSaveable {
+        mutableStateOf(
+            initial.kind in DSH_PROTOCOL_PROVIDERS && !initial.kind.fixedProtocol &&
+                normalizedGatewayApi(initial.dshApi) != null &&
+                normalizedGatewayApi(initial.dshApi) != inferredDshApiForUrl(initial.baseUrl),
+        )
+    }
     var customHeaders by remember(agentKind, initial.customHeaders) { mutableStateOf(initial.customHeaders) }
     var apiKey by rememberSaveable { mutableStateOf("") }
     var showAgentPicker by rememberSaveable { mutableStateOf(false) }
@@ -2838,6 +2847,8 @@ private fun ProviderSetupScreen(
                             selected = it
                             baseUrl = it.defaultBaseUrl
                             model = it.defaultModel
+                            dshApi = defaultDshApiForProvider(it)
+                            dshApiManuallySelected = false
                             customHeaders = ""
                             apiKey = ""
                         }
@@ -2858,12 +2869,14 @@ private fun ProviderSetupScreen(
                     onBaseUrl = {
                         baseUrl = it
                         customHeaders = ""
-                        if (agentKind == AgentKind.DEEPSEEK_HARNESS && selected == ProviderKind.CUSTOM) {
+                        if (!dshApiManuallySelected && selected in DSH_PROTOCOL_PROVIDERS &&
+                            !selected.fixedProtocol
+                        ) {
                             dshApi = inferredDshApiForUrl(it)
                         }
                     },
                     onModel = { model = it },
-                    onDshApi = { dshApi = it },
+                    onDshApi = { dshApi = it; dshApiManuallySelected = true },
                     onApiKey = { apiKey = it },
                     hasStoredSecret = initial.kind == selected && initial.hasSecret,
                     onDiscover = {
@@ -3409,7 +3422,9 @@ private fun ProviderCredentialsStep(
             Text(
                 when {
                     agentKind == AgentKind.DEEPSEEK_HARNESS -> stringResource(R.string.provider_endpoint_deepseek)
-                    provider.protocol.name.startsWith("OPENAI") -> stringResource(R.string.provider_endpoint_translate)
+                    provider.protocol.name.startsWith("OPENAI") ||
+                        (provider in DSH_PROTOCOL_PROVIDERS && dshApi.startsWith("openai-")) ->
+                        stringResource(R.string.provider_endpoint_translate)
                     else -> stringResource(R.string.provider_endpoint_claude)
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3442,7 +3457,7 @@ private fun ProviderCredentialsStep(
                             models = emptyList()
                         }
                     }
-                    if (agentKind == AgentKind.DEEPSEEK_HARNESS && provider in DSH_PROTOCOL_PROVIDERS && !provider.fixedProtocol) {
+                    if (provider in DSH_PROTOCOL_PROVIDERS && !provider.fixedProtocol) {
                         DshApiProtocolPicker(selected = dshApi, onSelected = { onDshApi(it); status = null })
                     }
                     OutlinedTextField(

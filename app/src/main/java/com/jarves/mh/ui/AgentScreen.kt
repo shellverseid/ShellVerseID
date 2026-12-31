@@ -104,6 +104,7 @@ import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.inferredDshApiForUrl
+import com.jarves.mh.model.normalizedGatewayApi
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.DiscoveredModel
@@ -239,6 +240,15 @@ fun AgentScreen(
     var baseUrl by rememberSaveable(state.provider.baseUrl) { mutableStateOf(state.provider.baseUrl) }
     var model by rememberSaveable(state.provider.model) { mutableStateOf(state.provider.model) }
     var dshApi by rememberSaveable(state.provider.dshApi) { mutableStateOf(state.provider.dshApi) }
+    // Once the user picks a gateway protocol themselves, editing the base URL must
+    // not silently overwrite that choice with a URL-based guess.
+    var dshApiManuallySelected by rememberSaveable(state.provider.kind, state.provider.baseUrl, state.provider.dshApi) {
+        mutableStateOf(
+            state.provider.kind in DSH_PROTOCOL_PROVIDERS && !state.provider.kind.fixedProtocol &&
+                normalizedGatewayApi(state.provider.dshApi) != null &&
+                normalizedGatewayApi(state.provider.dshApi) != inferredDshApiForUrl(state.provider.baseUrl),
+        )
+    }
     var openRouterProviderOrder by rememberSaveable(state.provider.openRouterProviderOrder) {
         mutableStateOf(state.provider.openRouterProviderOrder)
     }
@@ -1066,6 +1076,7 @@ fun AgentScreen(
                             baseUrl = kind.defaultBaseUrl
                             model = kind.defaultModel
                             dshApi = defaultDshApiForProvider(kind)
+                            dshApiManuallySelected = false
                             openRouterProviderOrder = ""
                             openRouterAllowFallbacks = true
                             customHeaders = if (kind == state.provider.kind && baseUrl == state.provider.baseUrl) {
@@ -1084,7 +1095,9 @@ fun AgentScreen(
                         onBaseUrl = {
                             baseUrl = it
                             customHeaders = ""
-                            if (state.agentKind == AgentKind.DEEPSEEK_HARNESS && selectedKind == ProviderKind.CUSTOM) {
+                            if (!dshApiManuallySelected && selectedKind in DSH_PROTOCOL_PROVIDERS &&
+                                !selectedKind.fixedProtocol
+                            ) {
                                 dshApi = inferredDshApiForUrl(it)
                             }
                             models = emptyList()
@@ -1100,7 +1113,13 @@ fun AgentScreen(
                             statusProviderMessage = null
                             keyConnectionStatuses = emptyMap()
                         },
-                        onDshApi = { dshApi = it; status = null; statusProviderMessage = null; keyConnectionStatuses = emptyMap() },
+                        onDshApi = {
+                            dshApi = it
+                            dshApiManuallySelected = true
+                            status = null
+                            statusProviderMessage = null
+                            keyConnectionStatuses = emptyMap()
+                        },
                         onOpenRouterProviderOrder = {
                             openRouterProviderOrder = it
                             status = null
@@ -1723,7 +1742,7 @@ private fun AgentProviderCard(
                     title = stringResource(if (selectedKind == ProviderKind.CUSTOM) R.string.agent_custom_api_settings else R.string.agent_endpoint_protocol),
                     subtitle = buildString {
                         append(baseUrl.ifBlank { stringResource(R.string.st_base_url_required) })
-                        if (state.agentKind == AgentKind.DEEPSEEK_HARNESS && selectedKind in DSH_PROTOCOL_PROVIDERS) {
+                        if (selectedKind in DSH_PROTOCOL_PROVIDERS) {
                             append(" · ")
                             append(if (selectedKind.fixedProtocol) defaultDshApiForProvider(selectedKind) else dshApi)
                         }
@@ -1790,7 +1809,7 @@ private fun AgentProviderCard(
                                 )
                             }
                         }
-                        if (state.agentKind == AgentKind.DEEPSEEK_HARNESS && selectedKind in DSH_PROTOCOL_PROVIDERS && !selectedKind.fixedProtocol) {
+                        if (selectedKind in DSH_PROTOCOL_PROVIDERS && !selectedKind.fixedProtocol) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.provider_gateway_protocol), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(5.dp))

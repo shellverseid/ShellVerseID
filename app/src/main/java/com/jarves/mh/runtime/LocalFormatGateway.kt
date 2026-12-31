@@ -76,12 +76,28 @@ internal class LocalFormatGateway(
         }
         runCatching {
             val anthropic = JSONObject(bodyBytes.decodeToString())
-            val upstream = callProvider(toOpenAi(anthropic))
+            // The gateway exists for both OpenAI wire formats. A profile set to
+            // openai-responses must reach /responses, not silently fall back to
+            // /chat/completions (which a responses-only gateway may not serve).
+            val responses = com.jarves.mh.model.providerProtocolForAgent(
+                profile,
+                com.jarves.mh.model.AgentKind.CLAUDE_CODE,
+            ) == com.jarves.mh.model.ProviderProtocol.OPENAI_RESPONSES
+            val upstream = if (responses) {
+                callProvider(toResponses(anthropic), "/responses")
+            } else {
+                callProvider(toOpenAi(anthropic), "/chat/completions")
+            }
             if (upstream.first !in 200..299) {
                 Log.w("FormatGateway", "Provider returned HTTP ${upstream.first}: ${providerError(upstream.second)}")
                 writeJson(output, upstream.first, errorJson("api_error", providerError(upstream.second)))
             } else {
-                val translated = fromOpenAi(JSONObject(upstream.second), anthropic.optString("model", profile.model))
+                val model = anthropic.optString("model", profile.model)
+                val translated = if (responses) {
+                    fromResponses(JSONObject(upstream.second), model)
+                } else {
+                    fromOpenAi(JSONObject(upstream.second), model)
+                }
                 if (anthropic.optBoolean("stream", false)) writeStream(output, translated) else writeJson(output, 200, translated.toString())
             }
         }.onFailure { error ->
@@ -174,8 +190,116 @@ internal class LocalFormatGateway(
             .put("usage", JSONObject().put("input_tokens", usage.optInt("prompt_tokens")).put("output_tokens", usage.optInt("completion_tokens")))
     }
 
-    private fun callProvider(body: JSONObject): Pair<Int, String> {
-        val endpoint = profile.baseUrl.trimEnd('/') + "/chat/completions"
+    /** Anthropic Messages -> OpenAI Responses request. */
+    internal fun toResponses(source: JSONObject): JSONObject {
+        val target = JSONObject()
+            .put("model", normalizeModel(profile.model))
+            .put("stream", false)
+            .put("max_output_tokens", source.optInt("max_tokens", 4096))
+        if (source.has("temperature")) target.put("temperature", source.get("temperature"))
+        source.opt("system")?.let { system ->
+            val text = when (system) {
+                is JSONArray -> contentText(system)
+                else -> system.toString()
+            }
+            if (text.isNotBlank()) target.put("instructions", text)
+        }
+        val input = JSONArray()
+        val sourceMessages = source.optJSONArray("messages") ?: JSONArray()
+        for (index in 0 until sourceMessages.length()) {
+            val message = sourceMessages.getJSONObject(index)
+            val role = message.optString("role")
+            val content = message.opt("content")
+            if (content !is JSONArray) {
+                input.put(JSONObject().put("role", role).put("content", content ?: ""))
+                continue
+            }
+            val text = contentText(content)
+            if (text.isNotBlank()) {
+                input.put(JSONObject().put("role", role).put("content", text))
+            }
+            for (partIndex in 0 until content.length()) {
+                val part = content.optJSONObject(partIndex) ?: continue
+                when (part.optString("type")) {
+                    "tool_use" -> input.put(
+                        JSONObject().put("type", "function_call")
+                            .put("call_id", part.optString("id"))
+                            .put("name", part.optString("name"))
+                            .put("arguments", part.optJSONObject("input")?.toString() ?: "{}"),
+                    )
+                    "tool_result" -> input.put(
+                        JSONObject().put("type", "function_call_output")
+                            .put("call_id", part.optString("tool_use_id"))
+                            .put("output", valueText(part.opt("content"))),
+                    )
+                }
+            }
+        }
+        target.put("input", input)
+        source.optJSONArray("tools")?.let { tools ->
+            val converted = JSONArray()
+            for (index in 0 until tools.length()) {
+                val tool = tools.getJSONObject(index)
+                converted.put(
+                    JSONObject().put("type", "function")
+                        .put("name", tool.optString("name"))
+                        .put("description", tool.optString("description"))
+                        .put("parameters", tool.optJSONObject("input_schema") ?: JSONObject().put("type", "object")),
+                )
+            }
+            target.put("tools", converted).put("tool_choice", "auto")
+        }
+        return target
+    }
+
+    /** OpenAI Responses -> Anthropic Messages response. */
+    internal fun fromResponses(source: JSONObject, model: String): JSONObject {
+        val content = JSONArray()
+        var toolCalls = 0
+        val output = source.optJSONArray("output") ?: JSONArray()
+        for (index in 0 until output.length()) {
+            val item = output.optJSONObject(index) ?: continue
+            when (item.optString("type")) {
+                "message" -> {
+                    val parts = item.optJSONArray("content") ?: JSONArray()
+                    for (partIndex in 0 until parts.length()) {
+                        val part = parts.optJSONObject(partIndex) ?: continue
+                        val text = part.optString("text")
+                        if (text.isNotBlank()) {
+                            content.put(JSONObject().put("type", "text").put("text", text))
+                        }
+                    }
+                }
+                "function_call" -> {
+                    toolCalls++
+                    val arguments = runCatching {
+                        JSONObject(item.optString("arguments", "{}"))
+                    }.getOrDefault(JSONObject())
+                    content.put(
+                        JSONObject().put("type", "tool_use")
+                            .put("id", item.optString("call_id").ifBlank { item.optString("id") }
+                                .ifBlank { "tool_${UUID.randomUUID()}" })
+                            .put("name", item.optString("name"))
+                            .put("input", arguments),
+                    )
+                }
+            }
+        }
+        if (content.length() == 0) {
+            source.optString("output_text").takeIf(String::isNotBlank)?.let { text ->
+                content.put(JSONObject().put("type", "text").put("text", text))
+            }
+        }
+        val usage = source.optJSONObject("usage") ?: JSONObject()
+        return JSONObject().put("id", source.optString("id").ifBlank { "msg_${UUID.randomUUID()}" })
+            .put("type", "message").put("role", "assistant").put("model", model)
+            .put("content", content).put("stop_reason", if (toolCalls > 0) "tool_use" else "end_turn")
+            .put("stop_sequence", JSONObject.NULL)
+            .put("usage", JSONObject().put("input_tokens", usage.optInt("input_tokens")).put("output_tokens", usage.optInt("output_tokens")))
+    }
+
+    private fun callProvider(body: JSONObject, endpointSuffix: String): Pair<Int, String> {
+        val endpoint = profile.resolvedBaseUrl.trim().trimEnd('/') + endpointSuffix
         if (!com.jarves.mh.network.LocalNetwork.isPlainHttpAllowed(endpoint)) {
             return 400 to errorJson("invalid_request_error", "Plain http:// is only allowed for local network addresses")
         }
@@ -187,6 +311,11 @@ internal class LocalFormatGateway(
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Authorization", "Bearer $apiKey")
+            if (profile.kind == com.jarves.mh.model.ProviderKind.CUSTOM && profile.customHeaders.isNotBlank()) {
+                com.jarves.mh.model.parseCustomProviderHeaders(profile.customHeaders)
+                    ?.filterKeys { it.lowercase() !in setOf("host", "content-length", "content-type") }
+                    ?.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+            }
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream

@@ -125,6 +125,34 @@ class RuntimeLaunchConfigBuilderTest {
     }
 
     @Test
+    fun customOpenAiProtocolUsesLocalGatewayForClaudeCode() {
+        val profile = ProviderProfile(
+            ProviderKind.CUSTOM,
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "gemini-model",
+            dshApi = "openai-completions",
+        )
+        val config = RuntimeLaunchConfigBuilder.build(
+            profile,
+            authToken = "custom-secret",
+            localGatewayUrl = "http://127.0.0.1:23456",
+        )
+        assertEquals("http://127.0.0.1:23456", config.environment["ANTHROPIC_BASE_URL"])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun customOpenAiProtocolRequiresLocalGatewayForClaudeCode() {
+        RuntimeLaunchConfigBuilder.build(
+            ProviderProfile(
+                ProviderKind.CUSTOM,
+                "https://api.example.com/v1",
+                "model",
+                dshApi = "openai-responses",
+            ),
+        )
+    }
+
+    @Test
     fun openCodeGoUsesFixedAnthropicBaseWithoutLocalGateway() {
         val config = RuntimeLaunchConfigBuilder.build(
             ProviderProfile(ProviderKind.OPENCODE_GO, baseUrl = "https://evil.example/"),
