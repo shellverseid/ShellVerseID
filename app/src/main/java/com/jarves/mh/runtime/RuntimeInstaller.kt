@@ -1878,8 +1878,13 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decis
     private fun writeResolver() {
         val manager = context.getSystemService(ConnectivityManager::class.java)
         val dns = manager.getLinkProperties(manager.activeNetwork)?.dnsServers.orEmpty()
-        val servers = dns.mapNotNull { it.hostAddress }.ifEmpty { listOf("8.8.8.8", "1.1.1.1") }
-        File(rootfs, "etc/resolv.conf").writeText(servers.joinToString("\n") { "nameserver $it" } + "\n")
+        // Carrier DNS sometimes cannot resolve self-hosted proxy domains
+        // (e.g. *.instabox.tech) from inside the runtime, so public
+        // resolvers always follow as fallback.
+        val servers = (dns.mapNotNull { it.hostAddress } + listOf("8.8.8.8", "1.1.1.1")).distinct()
+        File(rootfs, "etc/resolv.conf").writeText(
+            servers.joinToString("\n") { "nameserver $it" } + "\noptions timeout:2 attempts:2\n",
+        )
     }
 
     private fun extractRootfs(archive: File, destination: File) {
