@@ -14,6 +14,8 @@ enum class AgentCapability {
     INTERACTIVE_APPROVALS,
     /** On-device GGUF model import/settings instead of provider + API key. */
     LOCAL_MODEL,
+    /** Remote Hermes server URL + API key settings instead of a provider profile. */
+    REMOTE_SERVER,
 }
 
 interface AgentDriver {
@@ -36,6 +38,26 @@ private class BuiltInAgentDriver(
  * means a model has been imported (native inference ships with the app), and
  * install() is a no-op so setup flows never trigger a runtime download.
  */
+/**
+ * Remote Hermes driver. The agent runs on the user's own server, so there is
+ * no bundle to download: "installed" means a server URL has been saved, and
+ * install() is a no-op so setup flows never trigger a runtime download.
+ */
+private class HermesAgentDriver(
+    override val runtime: RuntimeBridge,
+    private val hasServerConfig: () -> Boolean,
+) : AgentDriver {
+    override val kind: AgentKind = AgentKind.HERMES
+    override val capabilities: Set<AgentCapability> = setOf(AgentCapability.REMOTE_SERVER)
+    override fun isInstalled(installer: RuntimeInstaller): Boolean = hasServerConfig()
+    override suspend fun install(
+        installer: RuntimeInstaller,
+        onProgress: suspend (RuntimeInstallProgress) -> Unit,
+    ) {
+        onProgress(RuntimeInstallProgress("Hermes", 1f, event = RuntimeInstallEvent.COMPLETED))
+    }
+}
+
 private class LocalGgufAgentDriver(
     override val runtime: RuntimeBridge,
     private val hasImportedModel: () -> Boolean,
@@ -70,7 +92,9 @@ class AgentRegistry(drivers: List<AgentDriver>) {
             deepSeek: RuntimeBridge,
             antigravity: RuntimeBridge,
             local: RuntimeBridge,
+            hermes: RuntimeBridge,
             localModelAvailable: () -> Boolean = { true },
+            hermesConfigured: () -> Boolean = { false },
         ) = AgentRegistry(
             listOf(
                 BuiltInAgentDriver(
@@ -117,6 +141,7 @@ class AgentRegistry(drivers: List<AgentDriver>) {
                     ),
                 ),
                 LocalGgufAgentDriver(local, localModelAvailable),
+                HermesAgentDriver(hermes, hermesConfigured),
             ),
         )
     }

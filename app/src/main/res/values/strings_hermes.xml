@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_title_hermes">Hermes</string>
+    <string name="agent_subtitle_hermes">Your own Hermes Agent server · URL + API key</string>
+    <string name="hermes_tab">Hermes</string>
+    <string name="hermes_card_title">Hermes server</string>
+    <string name="hermes_card_desc">Connect the Hermes Agent running on your own server (VPS, home server, or any host). The address and key stay on this phone only.</string>
+    <string name="hermes_server_url">Server URL</string>
+    <string name="hermes_server_url_hint">https://example.com</string>
+    <string name="hermes_api_key">API key</string>
+    <string name="hermes_api_key_saved">Saved on this phone. Leave blank to keep it.</string>
+    <string name="hermes_model">Model</string>
+    <string name="hermes_save">Save</string>
+    <string name="hermes_test_connection">Test connection</string>
+    <string name="hermes_testing">Connecting…</string>
+    <string name="hermes_online">Online</string>
+    <string name="hermes_offline">Offline</string>
+    <string name="hermes_not_configured">Not set up</string>
+    <string name="hermes_saved">Hermes settings saved.</string>
+    <string name="hermes_connected_models">Connected · %1$d model(s) found</string>
+    <string name="hermes_connected_version">Connected · Hermes %1$s</string>
+    <string name="hermes_connecting">Connecting to your Hermes server…</string>
+    <string name="hermes_error_not_configured">Hermes server is not set up yet. Open Agent → Hermes and enter your server URL and API key.</string>
+    <string name="hermes_error_invalid_url">Invalid Hermes server URL. Use https:// for a public server.</string>
+    <string name="hermes_error_unauthorized">Hermes API key is wrong or rejected by the server. Check the key.</string>
+    <string name="hermes_error_unreachable">Hermes server unreachable. Check the URL and make sure the server is running.</string>
+    <string name="hermes_error_timeout">Hermes server is slow to respond (it may be waking from idle). Try sending again.</string>
+    <string name="hermes_error_http">Hermes server error (HTTP %1$d).</string>
+    <string name="hermes_error_empty">Hermes server sent no reply. Try again.</string>
+    <string name="hermes_error_stopped">Stopped by user</string>
+</resources>

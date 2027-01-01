@@ -61,6 +61,15 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("primary_agent_kind", "") ?: ""
         set(value) { preferences.edit().putString("primary_agent_kind", value).apply() }
 
+    /** User-entered Hermes server root (their own VPS/host). The API key lives in ApiKeyVault. */
+    var hermesBaseUrl: String
+        get() = preferences.getString("agent_hermes_base_url", "") ?: ""
+        set(value) { preferences.edit().putString("agent_hermes_base_url", value).apply() }
+
+    var hermesModel: String
+        get() = preferences.getString("agent_hermes_model", "") ?: ""
+        set(value) { preferences.edit().putString("agent_hermes_model", value).apply() }
+
     var antigravityModel: String
         get() = preferences.getString("agent_antigravity_model", "") ?: ""
         set(value) { preferences.edit().putString("agent_antigravity_model", value).apply() }
@@ -149,6 +158,10 @@ class AppPreferences(private val context: Context) {
     var themeMode: String
         get() = preferences.getString("theme_mode", "dark") ?: "dark"
         set(value) { preferences.edit().putString("theme_mode", value).apply() }
+
+    var galaxyBackgroundEnabled: Boolean
+        get() = preferences.getBoolean("galaxy_background_enabled", true)
+        set(value) { preferences.edit().putBoolean("galaxy_background_enabled", value).apply() }
 
     var languageCode: String
         get() = preferences.getString("language_code", "system") ?: "system"

@@ -60,6 +60,7 @@ fun AgentKind.titleRes(): Int = when (this) {
     AgentKind.DEEPSEEK_HARNESS -> R.string.agent_title_deepseek
     AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
     AgentKind.LOCAL_GGUF -> R.string.agent_title_local_gguf
+    AgentKind.HERMES -> R.string.agent_title_hermes
 }
 
 @StringRes
@@ -69,6 +70,7 @@ fun AgentKind.subtitleRes(): Int = when (this) {
     AgentKind.DEEPSEEK_HARNESS -> R.string.agent_subtitle_deepseek
     AgentKind.ANTIGRAVITY -> R.string.agent_subtitle_antigravity
     AgentKind.LOCAL_GGUF -> R.string.agent_subtitle_local_gguf
+    AgentKind.HERMES -> R.string.agent_subtitle_hermes
 }
 
 @StringRes

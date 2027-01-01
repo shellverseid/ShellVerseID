@@ -43,6 +43,8 @@
 
     <!-- Theme Modes -->
     <string name="theme_dark">Dark</string>
+    <string name="settings_galaxy_background">Galaxy background</string>
+    <string name="settings_galaxy_background_desc">Dim nebula and stars behind chat. Off uses a plain background.</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System</string>
     <string name="theme_dark_subtitle">Dark theme</string>

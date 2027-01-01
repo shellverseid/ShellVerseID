@@ -43,6 +43,8 @@
 
     <!-- Theme Modes -->
     <string name="theme_dark">Gelap</string>
+    <string name="settings_galaxy_background">Background galaxy</string>
+    <string name="settings_galaxy_background_desc">Nebula dan bintang redup di belakang chat. Mati jadi background polos.</string>
     <string name="theme_light">Terang</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_dark_subtitle">Tema gelap</string>

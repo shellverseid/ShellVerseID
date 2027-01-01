@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -115,6 +121,8 @@ import com.jarves.mh.model.inferredDshApiForUrl
 import com.jarves.mh.model.normalizedGatewayApi
 import com.jarves.mh.model.normalizedProviderBaseUrl
 import com.jarves.mh.model.isLocalGguf
+import com.jarves.mh.model.isHermes
+import com.jarves.mh.model.isBundleFree
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.DiscoveredModel
@@ -124,6 +132,7 @@ import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketOrange
 import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.ShellGradientBrush
+import com.jarves.mh.ui.theme.ShellOnGradient
 import kotlinx.coroutines.launch
 
 private data class KeyConnectionStatus(
@@ -245,6 +254,8 @@ fun AgentScreen(
     onSetLocalGgufContextSize: (Int) -> Unit = {},
     onSetLocalGgufTemperature: (Float) -> Unit = {},
     onSetLocalGgufMaxTokens: (Int) -> Unit = {},
+    onSaveHermes: (String, String, String) -> Unit = { _, _, _ -> },
+    onTestHermes: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -307,7 +318,7 @@ fun AgentScreen(
     val orderedAgents = remember(state.primaryAgentKind) {
         listOf(state.primaryAgentKind) + SELECTABLE_AGENT_KINDS.filterNot { it == state.primaryAgentKind }
     }
-    val viewedAgentInstalled = viewedAgent.isLocalGguf ||
+    val viewedAgentInstalled = viewedAgent.isBundleFree ||
         state.installedAgentVersions.containsKey(viewedAgent)
 
     val providerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -406,9 +417,17 @@ fun AgentScreen(
     val antigravityTesting = isAntigravity && state.apiPingStatus == ApiPingStatus.PINGING
     val antigravityHelloFailed = isAntigravity && state.apiPingStatus == ApiPingStatus.FAILED
     val pillLoading = antigravityTesting ||
-        (!isAntigravity && !state.agentKind.isLocalGguf && state.apiPingStatus == ApiPingStatus.PINGING)
+        (state.agentKind.isHermes && state.hermes.status == HermesStatus.TESTING) ||
+        (!isAntigravity && !state.agentKind.isBundleFree && state.apiPingStatus == ApiPingStatus.PINGING)
 
-    val (dot, label, pillBg) = if (state.agentKind.isLocalGguf) {
+    val (dot, label, pillBg) = if (state.agentKind.isHermes) {
+        when (state.hermes.status) {
+            HermesStatus.ONLINE -> Triple(Color(0xFF58C9A3), stringResource(R.string.hermes_online), Color(0xFF58C9A3).copy(alpha = 0.13f))
+            HermesStatus.TESTING -> Triple(PocketOrange, stringResource(R.string.hermes_testing), PocketOrange.copy(alpha = 0.13f))
+            HermesStatus.NOT_CONFIGURED -> Triple(PocketOrange, stringResource(R.string.hermes_not_configured), PocketOrange.copy(alpha = 0.13f))
+            HermesStatus.OFFLINE -> Triple(MaterialTheme.colorScheme.error, stringResource(R.string.hermes_offline), MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+        }
+    } else if (state.agentKind.isLocalGguf) {
         if (state.localGguf.activeModel != null) {
             Triple(Color(0xFF58C9A3), stringResource(R.string.local_gguf_active), Color(0xFF58C9A3).copy(alpha = 0.13f))
         } else {
@@ -864,6 +883,12 @@ fun AgentScreen(
                             Text(
                                 if (isAntigravity) {
                                     "Antigravity · ${formatAntigravityModelName(state.antigravityModel)}"
+                                } else if (state.agentKind.isHermes) {
+                                    if (state.hermes.isConfigured) {
+                                        "Hermes · ${state.hermes.model}"
+                                    } else {
+                                        stringResource(R.string.hermes_not_configured)
+                                    }
                                 } else if (state.agentKind.isLocalGguf) {
                                     state.localGguf.activeModel?.let {
                                         stringResource(R.string.local_gguf_ready, it.displayName)
@@ -924,13 +949,15 @@ fun AgentScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             orderedAgents.forEach { agent ->
                                 val isSelected = viewedAgent == agent
                                 val installedVersion = state.installedAgentVersions[agent]
-                                val isInstalled = agent.isLocalGguf || installedVersion != null
+                                val isInstalled = agent.isBundleFree || installedVersion != null
                                 val updateAvailable = state.agentUpdates.containsKey(agent)
                                 val shortTitle = when (agent) {
                                     AgentKind.ANTIGRAVITY -> "Antigravity"
@@ -938,30 +965,49 @@ fun AgentScreen(
                                     AgentKind.OPENCODE -> "OpenCode"
                                     AgentKind.CLAUDE_CODE -> "Claude Code"
                                     AgentKind.LOCAL_GGUF -> stringResource(R.string.local_gguf_tab)
+                                    AgentKind.HERMES -> stringResource(R.string.hermes_tab)
+                                }
+                                val tabIcon = when (agent) {
+                                    AgentKind.ANTIGRAVITY -> Icons.Default.RocketLaunch
+                                    AgentKind.OPENCODE -> Icons.Default.Code
+                                    AgentKind.DEEPSEEK_HARNESS -> Icons.Default.Waves
+                                    AgentKind.LOCAL_GGUF -> Icons.Default.ViewInAr
+                                    AgentKind.HERMES -> Icons.Default.Bolt
+                                    AgentKind.CLAUDE_CODE -> Icons.Default.SmartToy
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
-                                    border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                                    color = Color.Transparent,
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.background(ShellGradientBrush, RoundedCornerShape(12.dp))
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .clickable(enabled = state.agentInstalling == null) {
                                             viewedAgent = agent
                                             if (isInstalled) onSelectAgent(agent)
                                         },
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 2.dp),
+                                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 10.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                tabIcon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                                tint = if (isSelected) ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(Modifier.width(4.dp))
                                             Text(
                                                 shortTitle,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                // 11sp keeps four tabs (incl. "Antigravity")
-                                                // on one line on narrow phones.
                                                 fontSize = 11.sp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (isSelected) ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1039,6 +1085,7 @@ fun AgentScreen(
                                 AgentKind.DEEPSEEK_HARNESS -> R.string.agent_title_deepseek
                                 AgentKind.ANTIGRAVITY -> R.string.agent_title_antigravity
                                 AgentKind.LOCAL_GGUF -> R.string.agent_title_local_gguf
+                                AgentKind.HERMES -> R.string.agent_title_hermes
                             },
                         )
                         Spacer(Modifier.height(8.dp))
@@ -1080,6 +1127,12 @@ fun AgentScreen(
             item {
                 if (!viewedAgentInstalled || viewedAgent != state.agentKind) {
                     // Installation/selection guidance is shown directly below the tabs.
+                } else if (state.agentKind.isHermes) {
+                    AgentHermesCard(
+                        state = state,
+                        onSave = onSaveHermes,
+                        onTest = onTestHermes,
+                    )
                 } else if (state.agentKind.isLocalGguf) {
                     AgentLocalGgufCard(
                         state = state,
@@ -1276,7 +1329,7 @@ fun AgentScreen(
             }
 
             item(key = "mcp-servers") {
-                if (viewedAgent.isLocalGguf) return@item
+                if (viewedAgent.isBundleFree) return@item
                 OutlinedButton(onClick = onOpenMcpServers, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Link, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -1286,7 +1339,7 @@ fun AgentScreen(
 
             // ── 3. Runtime Updates Card (not for local GGUF: no bundle) ──
             item {
-                if (viewedAgent.isLocalGguf) return@item
+                if (viewedAgent.isBundleFree) return@item
                 AgentUpdateBlock(
                     state = state,
                     onCheck = onCheckAgentUpdates,
@@ -1304,7 +1357,9 @@ fun AgentScreen(
                 ) {
                     Text(
                         stringResource(
-                            if (viewedAgent.isLocalGguf) {
+                            if (viewedAgent.isHermes) {
+                                R.string.hermes_card_desc
+                            } else if (viewedAgent.isLocalGguf) {
                                 R.string.local_gguf_chat_only_note
                             } else {
                                 R.string.agent_security_footer
@@ -1321,6 +1376,207 @@ fun AgentScreen(
     }
 }
 
+
+
+/**
+ * Hermes panel: the user connects a Hermes Agent running on their own
+ * server. Nothing is pre-filled; the address and key they enter stay on
+ * this phone (key in the encrypted vault, bound to that exact URL).
+ */
+@Composable
+private fun AgentHermesCard(
+    state: AppUiState,
+    onSave: (String, String, String) -> Unit,
+    onTest: (String, String, String) -> Unit,
+) {
+    val hermes = state.hermes
+    var serverUrl by rememberSaveable(hermes.baseUrl) { mutableStateOf(hermes.baseUrl) }
+    var apiKey by rememberSaveable { mutableStateOf("") }
+    var keyVisible by rememberSaveable { mutableStateOf(false) }
+    var model by rememberSaveable(hermes.model) { mutableStateOf(hermes.model) }
+    val testing = hermes.status == HermesStatus.TESTING
+    val (dot, statusLabel) = when (hermes.status) {
+        HermesStatus.ONLINE -> Color(0xFF58C9A3) to stringResource(R.string.hermes_online)
+        HermesStatus.TESTING -> PocketOrange to stringResource(R.string.hermes_testing)
+        HermesStatus.NOT_CONFIGURED -> PocketOrange to stringResource(R.string.hermes_not_configured)
+        HermesStatus.OFFLINE -> MaterialTheme.colorScheme.error to stringResource(R.string.hermes_offline)
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.hermes_card_title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.hermes_card_desc),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Surface(
+                    color = dot.copy(alpha = 0.13f),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, dot.copy(alpha = 0.35f)),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(6.5.dp).background(dot, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Text(statusLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = dot)
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = serverUrl,
+                onValueChange = { serverUrl = it },
+                label = { Text(stringResource(R.string.hermes_server_url)) },
+                placeholder = { Text(stringResource(R.string.hermes_server_url_hint)) },
+                leadingIcon = { Icon(Icons.Default.Link, null) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it },
+                label = { Text(stringResource(R.string.hermes_api_key)) },
+                supportingText = if (hermes.hasKey) {
+                    { Text(stringResource(R.string.hermes_api_key_saved)) }
+                } else {
+                    null
+                },
+                leadingIcon = { Icon(Icons.Default.Key, null) },
+                trailingIcon = {
+                    IconButton(onClick = { keyVisible = !keyVisible }) {
+                        Icon(
+                            if (keyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = null,
+                        )
+                    }
+                },
+                visualTransformation = if (keyVisible) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                label = { Text(stringResource(R.string.hermes_model)) },
+                leadingIcon = { Icon(Icons.Default.Psychology, null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+            if (hermes.models.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    hermes.models.forEach { discovered ->
+                        val selected = discovered == model.trim()
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { model = discovered },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    discovered,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (selected) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            hermes.message?.let { message ->
+                Text(
+                    message,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = if (hermes.status == HermesStatus.ONLINE) {
+                        Color(0xFF58C9A3)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradientButton(
+                    onClick = { onSave(serverUrl, apiKey, model) },
+                    enabled = !testing && serverUrl.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(stringResource(R.string.hermes_save), fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { onTest(serverUrl, apiKey, model) },
+                    enabled = !testing && serverUrl.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    if (testing) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.hermes_testing))
+                    } else {
+                        Text(stringResource(R.string.hermes_test_connection))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Import GGUF panel: only models the user imported themselves are listed

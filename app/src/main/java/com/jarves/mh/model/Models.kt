@@ -144,6 +144,15 @@ enum class AgentKind(
         "Offline local chat · import a GGUF model, no tools",
         "GGUF",
     ),
+    // Remote Hermes Agent on the user's own server. No Linux runtime bundle:
+    // the app only stores the server URL the user enters plus their API key
+    // in the on-device vault, and chats over its OpenAI-compatible API.
+    HERMES(
+        "hermes",
+        "Hermes",
+        "Your own Hermes Agent server · URL + API key",
+        "Remote",
+    ),
     ;
 
     companion object {
@@ -162,10 +171,17 @@ val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
     AgentKind.DEEPSEEK_HARNESS,
     AgentKind.ANTIGRAVITY,
     AgentKind.LOCAL_GGUF,
+    AgentKind.HERMES,
 )
 
 /** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
 val AgentKind.isLocalGguf: Boolean get() = this == AgentKind.LOCAL_GGUF
+
+/** True for the remote Hermes agent: no runtime bundle or provider profile. */
+val AgentKind.isHermes: Boolean get() = this == AgentKind.HERMES
+
+/** Agents that chat without the Linux runtime bundle or a provider profile. */
+val AgentKind.isBundleFree: Boolean get() = isLocalGguf || isHermes
 
 /**
  * Curated free providers, in recommendation order. Paid presets (Anthropic,
@@ -276,6 +292,7 @@ fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
     AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
     AgentKind.ANTIGRAVITY -> emptyList()
     AgentKind.LOCAL_GGUF -> emptyList()
+    AgentKind.HERMES -> emptyList()
 }
 
 data class ProviderProfile(

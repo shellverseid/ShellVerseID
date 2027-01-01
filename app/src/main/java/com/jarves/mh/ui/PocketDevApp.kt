@@ -34,6 +34,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -193,6 +194,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextRange
@@ -201,7 +203,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -272,6 +277,9 @@ import com.jarves.mh.ui.theme.PocketGreen
 import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.PocketOrange
 import com.jarves.mh.ui.theme.ShellGradientBrush
+import com.jarves.mh.ui.theme.GalaxyBackground
+import com.jarves.mh.ui.theme.ShellPink
+import com.jarves.mh.ui.theme.ShellPurple
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -639,7 +647,7 @@ private fun InitialLanguageSetupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Text("ShellVerseID", fontWeight = FontWeight.Bold)
+                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -931,7 +939,7 @@ private fun BackgroundTaskSetupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Text("ShellVerseID", fontWeight = FontWeight.Bold)
+                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -1203,7 +1211,7 @@ private fun RuntimeSetupPromptScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Text("ShellVerseID", fontWeight = FontWeight.Bold)
+                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 navigationIcon = {
@@ -1608,7 +1616,7 @@ private fun toolchainDownloadSummary(selected: Set<DevStack>, agent: AgentKind):
             AgentKind.CLAUDE_CODE -> CLAUDE_RUNTIME_DOWNLOAD_MB
             AgentKind.DEEPSEEK_HARNESS -> DSH_RUNTIME_DOWNLOAD_MB
             AgentKind.ANTIGRAVITY -> AGY_RUNTIME_DOWNLOAD_MB
-            AgentKind.LOCAL_GGUF -> 0
+            AgentKind.LOCAL_GGUF, AgentKind.HERMES -> 0
         } +
         (if (DevStack.PYTHON in selected) PYTHON_RUNTIME_DOWNLOAD_MB else 0) +
         (if (DevStack.ANDROID in selected) ANDROID_RUNTIME_DOWNLOAD_MB else 0)
@@ -1700,6 +1708,7 @@ private fun AgentChoiceRow(
         AgentKind.DEEPSEEK_HARNESS -> Color(0xFF4D6BFE)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
         AgentKind.LOCAL_GGUF -> Color(0xFF00E5FF)
+        AgentKind.HERMES -> Color(0xFFFF2E88)
     }
     val mark = when (agent) {
         AgentKind.OPENCODE -> "OC"
@@ -1707,6 +1716,7 @@ private fun AgentChoiceRow(
         AgentKind.DEEPSEEK_HARNESS -> "DS"
         AgentKind.ANTIGRAVITY -> "AG"
         AgentKind.LOCAL_GGUF -> "GG"
+        AgentKind.HERMES -> "He"
     }
     Row(
         modifier = Modifier
@@ -2417,7 +2427,7 @@ private fun StartupErrorScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Text("ShellVerseID", fontWeight = FontWeight.Bold)
+                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -2602,6 +2612,8 @@ private fun RootScreenHost(
                     onSetLocalGgufContextSize = viewModel::setLocalGgufContextSize,
                     onSetLocalGgufTemperature = viewModel::setLocalGgufTemperature,
                     onSetLocalGgufMaxTokens = viewModel::setLocalGgufMaxTokens,
+            onSaveHermes = viewModel::saveHermesConfig,
+            onTestHermes = viewModel::testHermesConnection,
                 )
                 RootScreen.SETTINGS -> SettingsScreen(
                     state = state,
@@ -2615,6 +2627,7 @@ private fun RootScreenHost(
                     onDiscoverModels = viewModel::discoverModels,
                     onValidateProvider = viewModel::validateProvider,
                     onSetThemeMode = viewModel::setThemeMode,
+                    onSetGalaxyBackground = viewModel::setGalaxyBackgroundEnabled,
                     onSetLanguage = viewModel::setLanguage,
                     onPing = viewModel::pingApi,
                     onClearTerminal = viewModel::clearTerminal,
@@ -3710,7 +3723,7 @@ private fun ProjectsScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
-                title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Text("ShellVerseID", fontWeight = FontWeight.Bold) } },
+                title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -4459,6 +4472,7 @@ private fun ReadOnlyProjectScreen(
                 thinkingActive = false,
                 agentKind = state.agentKind,
                 agentLabel = activeAgentLabel(state),
+                galaxyBackgroundEnabled = state.galaxyBackgroundEnabled,
                 pendingAttachments = emptyList(),
                 onAttach = {},
                 onRemoveAttachment = {},
@@ -4872,6 +4886,7 @@ private fun WorkspaceScreen(
                     thinkingActive = state.liveThinking,
                     agentKind = state.agentKind,
                     agentLabel = activeAgentLabel(state),
+                galaxyBackgroundEnabled = state.galaxyBackgroundEnabled,
                     pendingAttachments = state.pendingAttachments,
                     selectedSkill = selectedSkill,
                     skillProjectId = state.activeProject?.id,
@@ -6417,6 +6432,7 @@ private fun activeAgentLabel(state: AppUiState): String {
     val model = when (state.agentKind) {
         AgentKind.ANTIGRAVITY -> state.antigravityModel
         AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.displayName.orEmpty()
+        AgentKind.HERMES -> state.hermes.model
         else -> state.provider.model
     }.trim()
     val agent = state.agentKind.localizedTitle()
@@ -6438,6 +6454,7 @@ private fun ChatTab(
     thinkingActive: Boolean,
     agentKind: AgentKind,
     agentLabel: String = "",
+    galaxyBackgroundEnabled: Boolean = true,
     pendingAttachments: List<ChatAttachment>,
     onAttach: () -> Unit,
     onRemoveAttachment: (String) -> Unit,
@@ -6470,6 +6487,7 @@ private fun ChatTab(
             !listState.canScrollForward
         }
     }
+    GalaxyBackground(Modifier.fillMaxSize(), enabled = galaxyBackgroundEnabled) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f)) {
             LazyColumn(
@@ -6785,6 +6803,7 @@ private fun ChatTab(
                 }
             }
         }
+    }
     }
 }
 
@@ -7239,9 +7258,20 @@ private fun MessageBubble(message: ChatMessage, onRunInTerminal: (String) -> Uni
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
         Surface(
-            color = if (message.fromUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            color = if (message.fromUser) Color.Transparent else MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth(if (message.fromUser) .82f else .92f),
+            modifier = Modifier
+                .fillMaxWidth(if (message.fromUser) .82f else .92f)
+                .then(
+                    if (message.fromUser) {
+                        Modifier.background(
+                            Brush.horizontalGradient(listOf(ShellPink, ShellPurple)),
+                            RoundedCornerShape(18.dp),
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Column(Modifier.padding(top = 12.dp)) {
                 SelectionContainer {
@@ -7250,7 +7280,7 @@ private fun MessageBubble(message: ChatMessage, onRunInTerminal: (String) -> Uni
                             text = message.text,
                             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
                             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = Color.White,
                         )
                     } else {
                         MarkdownText(
@@ -7666,29 +7696,14 @@ private fun EmptyState(icon: ImageVector, title: String, body: String) {
 @Composable
 private fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
     val size = if (compact) 32.dp else 50.dp
-    val iconSize = if (compact) 17.dp else 24.dp
     val cornerRadius = if (compact) 9.dp else 14.dp
-    val primary = MaterialTheme.colorScheme.primary
-
-    Box(
+    // The user's own ShellVerseID logo (pink-cyan hexagon, >_ prompt).
+    Image(
+        painter = painterResource(R.drawable.shellverseid_logo),
+        contentDescription = "ShellVerseID",
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .background(
-                color = primary.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(cornerRadius),
-            )
-            .border(
-                width = 1.dp,
-                color = primary.copy(alpha = 0.32f),
-                shape = RoundedCornerShape(cornerRadius),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Terminal,
-            contentDescription = "ShellVerseID",
-            modifier = Modifier.size(iconSize),
-            tint = primary,
-        )
-    }
+            .clip(RoundedCornerShape(cornerRadius)),
+    )
 }

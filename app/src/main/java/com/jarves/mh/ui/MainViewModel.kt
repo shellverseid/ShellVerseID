@@ -50,6 +50,8 @@ import com.jarves.mh.model.isApiKeyFailureReason
 import com.jarves.mh.model.runtimeEventImpliesProgress
 import com.jarves.mh.model.providerProtocolForAgent
 import com.jarves.mh.model.isLocalGguf
+import com.jarves.mh.model.isHermes
+import com.jarves.mh.model.isBundleFree
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.ModelDiscoveryResult
 import com.jarves.mh.network.ProviderApiClient
@@ -63,6 +65,13 @@ import com.jarves.mh.runtime.AntigravityAuthController
 import com.jarves.mh.runtime.AntigravityAuthState
 import com.jarves.mh.runtime.AntigravityAuthStatus
 import com.jarves.mh.runtime.AntigravityRuntimeBridge
+import com.jarves.mh.runtime.DEFAULT_HERMES_MODEL
+import com.jarves.mh.runtime.HermesClient
+import com.jarves.mh.runtime.HermesErrorKind
+import com.jarves.mh.runtime.HermesMessages
+import com.jarves.mh.runtime.HermesProtocol
+import com.jarves.mh.runtime.HermesRuntimeBridge
+import com.jarves.mh.runtime.HermesTurnConfig
 import com.jarves.mh.runtime.local.LocalGgufBridge
 import com.jarves.mh.runtime.local.LocalGgufPreferences
 import com.jarves.mh.runtime.local.LocalModelStore
@@ -339,6 +348,19 @@ data class LocalGgufUiState(
     val activeModel: LocalGgufModelUi? get() = models.firstOrNull { it.isActive }
 }
 
+enum class HermesStatus { NOT_CONFIGURED, TESTING, ONLINE, OFFLINE }
+
+data class HermesUiState(
+    val baseUrl: String = "",
+    val model: String = DEFAULT_HERMES_MODEL,
+    val hasKey: Boolean = false,
+    val status: HermesStatus = HermesStatus.NOT_CONFIGURED,
+    val models: List<String> = emptyList(),
+    val message: String? = null,
+) {
+    val isConfigured: Boolean get() = HermesProtocol.normalizeBaseUrl(baseUrl) != null
+}
+
 data class AppUiState(
     val startupStage: StartupStage = StartupStage.CHECKING,
     val startupProgress: Float = 0f,
@@ -355,6 +377,7 @@ data class AppUiState(
     val provider: ProviderProfile = ProviderProfile(ProviderKind.NVIDIA_NIM),
     val activeApiKeyName: String? = null,
     val themeMode: com.jarves.mh.ui.theme.AppThemeMode = com.jarves.mh.ui.theme.AppThemeMode.DARK,
+    val galaxyBackgroundEnabled: Boolean = true,
     val languageCode: String = "system",
     val apiPingStatus: ApiPingStatus = ApiPingStatus.IDLE,
     val apiPingMessage: String? = null,
@@ -450,6 +473,7 @@ data class AppUiState(
     val antigravityModels: List<String> = emptyList(),
     val antigravityModelsLoading: Boolean = false,
     val localGguf: LocalGgufUiState = LocalGgufUiState(),
+    val hermes: HermesUiState = HermesUiState(),
     val androidBuildRunning: Boolean = false,
     val androidBuildMessage: String? = null,
     val androidBuildPhase: AndroidBuildPhase = AndroidBuildPhase.IDLE,
@@ -515,8 +539,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val localGgufPreferences = LocalGgufPreferences(application)
     private val localModelStore = LocalModelStore(application, localGgufPreferences)
     private val localRuntime = LocalGgufBridge(application, localModelStore, localGgufPreferences)
+    private val hermesClient = HermesClient()
+    private val hermesRuntime = HermesRuntimeBridge(
+        config = {
+            val baseUrl = preferences.hermesBaseUrl
+            if (baseUrl.isBlank()) {
+                null
+            } else {
+                HermesTurnConfig(
+                    baseUrl = baseUrl,
+                    apiKey = vault.get(HermesProtocol.vaultIdFor(baseUrl)).orEmpty(),
+                    model = preferences.hermesModel.ifBlank { DEFAULT_HERMES_MODEL },
+                )
+            }
+        },
+        messages = HermesMessages(
+            connecting = str(R.string.hermes_connecting),
+            notConfigured = str(R.string.hermes_error_not_configured),
+            invalidUrl = str(R.string.hermes_error_invalid_url),
+            unauthorized = str(R.string.hermes_error_unauthorized),
+            unreachable = str(R.string.hermes_error_unreachable),
+            timeout = str(R.string.hermes_error_timeout),
+            httpError = { code -> str(R.string.hermes_error_http, code) },
+            emptyResponse = str(R.string.hermes_error_empty),
+            stopped = str(R.string.hermes_error_stopped),
+        ),
+        client = hermesClient,
+    )
     private val agentRegistry = AgentRegistry.builtIns(
-        opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime, localRuntime,
+        opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime, localRuntime, hermesRuntime,
+        hermesConfigured = { preferences.hermesBaseUrl.isNotBlank() },
     ) {
         runCatching { localModelStore.listModels().isNotEmpty() }.getOrDefault(false)
     }
@@ -597,9 +649,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             antigravityModels = preferences.antigravityModels,
             antigravityEffort = preferences.antigravityEffort,
             localGguf = localGgufSnapshot(),
+            hermes = hermesSnapshot(),
             themeMode = runCatching { com.jarves.mh.ui.theme.AppThemeMode.valueOf(preferences.themeMode.uppercase()) }
                 .getOrDefault(com.jarves.mh.ui.theme.AppThemeMode.DARK),
             languageCode = preferences.languageCode,
+            galaxyBackgroundEnabled = preferences.galaxyBackgroundEnabled,
             projects = preferences.loadProjects(),
             githubAuthStatus = GitHubAuthStatus.DISCONNECTED,
             githubLogin = preferences.githubLogin.takeIf(String::isNotBlank),
@@ -692,6 +746,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { dshRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { localRuntime.events.collect(::onRuntimeEvent) }
+        viewModelScope.launch { hermesRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch {
             antigravityAuthController.state.collect { auth ->
                 val previous = _state.value.antigravityAuth
@@ -2232,6 +2287,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(themeMode = mode) }
     }
 
+    fun setGalaxyBackgroundEnabled(enabled: Boolean) {
+        preferences.galaxyBackgroundEnabled = enabled
+        _state.update { it.copy(galaxyBackgroundEnabled = enabled) }
+    }
+
     fun setLanguage(code: String) {
         preferences.languageCode = code
         _state.update { it.copy(languageCode = code) }
@@ -2344,7 +2404,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when {
             // Import GGUF chats on-device: never force the Core/agent bundle
             // download (or initializeExisting) just to enter the app.
-            _state.value.agentKind.isLocalGguf && !installed -> {
+            _state.value.agentKind.isBundleFree && !installed -> {
                 if (preferences.onboardingComplete) {
                     _state.update {
                         it.copy(startupStage = StartupStage.READY, startupProgress = 1f)
@@ -2358,6 +2418,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             !installed -> _state.update { it.copy(startupStage = StartupStage.SETUP_REQUIRED, startupProgress = 0f) }
             !preferences.onboardingComplete && _state.value.agentKind.isLocalGguf ->
                 finishLocalGgufOnboarding()
+            !preferences.onboardingComplete && _state.value.agentKind.isHermes ->
+                finishHermesOnboarding()
             !preferences.onboardingComplete -> {
                 preferences.runtimeSetupComplete = true
                 _state.update { it.copy(startupStage = StartupStage.MODEL_SETUP, startupProgress = 1f) }
@@ -2367,9 +2429,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startRuntimeSetup() {
-        // Local GGUF has nothing to download; entering the app is the setup.
+        // Local GGUF / remote Hermes have nothing to download; entering the app is the setup.
         if (_state.value.agentKind.isLocalGguf) {
             finishLocalGgufOnboarding()
+            return
+        }
+        if (_state.value.agentKind.isHermes) {
+            finishHermesOnboarding()
             return
         }
         if (state.value.startupStage == StartupStage.INSTALLING) return
@@ -2628,6 +2694,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             finishLocalGgufOnboarding()
             return
         }
+        if (_state.value.agentKind.isHermes) {
+            finishHermesOnboarding()
+            return
+        }
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CUSTOM) {
             preferences.saveClaudeCustomHeaders(vault, profile)
         }
@@ -2774,6 +2844,148 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         publishLocalGguf(message = _state.value.localGguf.message)
     }
 
+    // ── Hermes (remote server) ──────────────────────────────────────────
+    // The server address/model live in preferences; the API key lives in
+    // the encrypted vault, bound to the exact server URL it was saved for.
+
+    private fun hermesSnapshot(
+        status: HermesStatus? = null,
+        models: List<String> = emptyList(),
+        message: String? = null,
+    ): HermesUiState {
+        val baseUrl = preferences.hermesBaseUrl
+        return HermesUiState(
+            baseUrl = baseUrl,
+            model = preferences.hermesModel.ifBlank { DEFAULT_HERMES_MODEL },
+            hasKey = baseUrl.isNotBlank() && vault.contains(HermesProtocol.vaultIdFor(baseUrl)),
+            status = status ?: if (baseUrl.isBlank()) HermesStatus.NOT_CONFIGURED else HermesStatus.OFFLINE,
+            models = models,
+            message = message,
+        )
+    }
+
+    private fun publishHermes(
+        status: HermesStatus? = null,
+        models: List<String> = _state.value.hermes.models,
+        message: String? = null,
+    ) {
+        _state.update { it.copy(hermes = hermesSnapshot(status, models, message)) }
+    }
+
+    private fun hermesErrorMessage(kind: HermesErrorKind?, httpCode: Int): String = when (kind) {
+        HermesErrorKind.NOT_CONFIGURED -> str(R.string.hermes_error_not_configured)
+        HermesErrorKind.INVALID_URL -> str(R.string.hermes_error_invalid_url)
+        HermesErrorKind.UNAUTHORIZED -> str(R.string.hermes_error_unauthorized)
+        HermesErrorKind.TIMEOUT -> str(R.string.hermes_error_timeout)
+        HermesErrorKind.HTTP -> str(R.string.hermes_error_http, httpCode)
+        HermesErrorKind.EMPTY_RESPONSE -> str(R.string.hermes_error_empty)
+        HermesErrorKind.STOPPED -> str(R.string.hermes_error_stopped)
+        else -> str(R.string.hermes_error_unreachable)
+    }
+
+    /**
+     * Saves the Hermes server settings. A blank [apiKey] keeps the key
+     * already saved for this exact URL; a key is never carried across URLs.
+     */
+    fun saveHermesConfig(baseUrl: String, apiKey: String, model: String) {
+        val normalized = HermesProtocol.normalizeBaseUrl(baseUrl)
+        if (normalized == null) {
+            publishHermes(
+                status = HermesStatus.OFFLINE,
+                message = str(
+                    if (baseUrl.isBlank()) R.string.hermes_error_not_configured
+                    else R.string.hermes_error_invalid_url,
+                ),
+            )
+            return
+        }
+        preferences.hermesBaseUrl = normalized
+        preferences.hermesModel = model.trim().ifBlank { DEFAULT_HERMES_MODEL }
+        if (apiKey.isNotBlank()) {
+            vault.put(HermesProtocol.vaultIdFor(normalized), apiKey.trim())
+        }
+        publishHermes(
+            status = HermesStatus.OFFLINE,
+            message = str(R.string.hermes_saved),
+        )
+    }
+
+    /** Tests /health + /v1/models with the entered values and saves them on success. */
+    fun testHermesConnection(baseUrl: String, apiKey: String, model: String) {
+        if (_state.value.hermes.status == HermesStatus.TESTING) return
+        val normalized = HermesProtocol.normalizeBaseUrl(baseUrl)
+        if (normalized == null) {
+            publishHermes(
+                status = HermesStatus.OFFLINE,
+                message = str(
+                    if (baseUrl.isBlank()) R.string.hermes_error_not_configured
+                    else R.string.hermes_error_invalid_url,
+                ),
+            )
+            return
+        }
+        val effectiveKey = apiKey.trim()
+            .ifBlank { vault.get(HermesProtocol.vaultIdFor(normalized)).orEmpty() }
+        _state.update {
+            it.copy(
+                hermes = it.hermes.copy(
+                    baseUrl = normalized,
+                    status = HermesStatus.TESTING,
+                    message = str(R.string.hermes_testing),
+                ),
+            )
+        }
+        viewModelScope.launch {
+            val result = hermesClient.testConnection(normalized, effectiveKey)
+            if (result.online) {
+                preferences.hermesBaseUrl = normalized
+                if (apiKey.isNotBlank()) {
+                    vault.put(HermesProtocol.vaultIdFor(normalized), apiKey.trim())
+                }
+                val chosenModel = model.trim().takeIf { entered ->
+                    entered.isNotBlank() && entered != DEFAULT_HERMES_MODEL
+                } ?: result.models.firstOrNull() ?: model.trim().ifBlank { DEFAULT_HERMES_MODEL }
+                preferences.hermesModel = chosenModel
+                publishHermes(
+                    status = HermesStatus.ONLINE,
+                    models = result.models,
+                    message = when {
+                        result.models.isNotEmpty() ->
+                            str(R.string.hermes_connected_models, result.models.size)
+                        result.version.isNotBlank() ->
+                            str(R.string.hermes_connected_version, result.version)
+                        else -> str(R.string.hermes_online)
+                    },
+                )
+            } else {
+                publishHermes(
+                    status = HermesStatus.OFFLINE,
+                    message = hermesErrorMessage(result.error, result.httpCode),
+                )
+            }
+        }
+    }
+
+    /** Finishes first run for Hermes: nothing to download; server setup happens in the Agent tab. */
+    fun finishHermesOnboarding() {
+        preferences.onboardingComplete = true
+        publishHermes(message = _state.value.hermes.message)
+        _state.update {
+            it.copy(
+                onboardingComplete = true,
+                startupStage = StartupStage.READY,
+                startupProgress = 1f,
+                startupError = null,
+                startupErrorIsOffline = false,
+                toastMessage = if (!it.hermes.isConfigured) {
+                    str(R.string.hermes_error_not_configured)
+                } else {
+                    it.toastMessage
+                },
+            )
+        }
+    }
+
     /**
      * Finishes first run for the local agent: nothing to download and no
      * provider to configure. The model itself is imported from the Agent tab.
@@ -2811,6 +3023,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             finishLocalGgufOnboarding()
             return
         }
+        if (kind.isHermes) {
+            finishHermesOnboarding()
+            return
+        }
         _state.update {
             it.copy(
                 startupStage = if (agentRegistry.require(kind).isInstalled(installer)) {
@@ -2845,10 +3061,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { current ->
             // Local GGUF has no provider profile; keep the previous agent's
             // profile untouched instead of persisting a dummy for it.
-            if (!current.agentKind.isLocalGguf) {
+            if (!current.agentKind.isBundleFree) {
                 preferences.saveProvider(current.provider, current.agentKind)
             }
-            val provider = if (kind.isLocalGguf) {
+            val provider = if (kind.isBundleFree) {
                 current.provider
             } else {
                 preferences.loadProvider(vault, kind)
@@ -2874,7 +3090,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Driver check, not installer directly: local GGUF is "installed"
         // when a model is imported and must never download a bundle.
-        if (kind.isLocalGguf || agentRegistry.require(kind).isInstalled(installer)) {
+        if (kind.isBundleFree || agentRegistry.require(kind).isInstalled(installer)) {
             selectAgent(kind)
             return
         }
@@ -3349,7 +3565,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Code (about a minute of heavy work on older phones), so it only runs when the user taps Test.
      */
     private fun autoPingApi() {
-        if (_state.value.agentKind.isLocalGguf) return
+        if (_state.value.agentKind.isBundleFree) return
         val profile = _state.value.provider
         if (_state.value.agentKind == AgentKind.CLAUDE_CODE && profile.kind == ProviderKind.CLAUDE) return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY && installer.requiredAntigravityUpdate() != null) return
@@ -3357,6 +3573,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pingApi() {
+        if (_state.value.agentKind.isHermes) {
+            val hermes = _state.value.hermes
+            testHermesConnection(hermes.baseUrl, "", hermes.model)
+            return
+        }
         if (_state.value.agentKind.isLocalGguf) return
         if (_state.value.agentKind == AgentKind.ANTIGRAVITY) {
             testAntigravityConnection()
@@ -5338,6 +5559,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(toastMessage = str(R.string.local_gguf_no_model_selected)) }
             return
         }
+        if (_state.value.agentKind.isHermes && !_state.value.hermes.isConfigured) {
+            _state.update { it.copy(toastMessage = str(R.string.hermes_error_not_configured)) }
+            return
+        }
         val attachments = state.value.pendingAttachments
         if (prompt.isBlank() && attachments.isEmpty()) return
         if (state.value.isRunning || state.value.androidBuildRunning) {
@@ -5480,7 +5705,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history = state.value.messages // includes all messages up to now
         // Local chat cannot read files or use skills, so do not pretend the
         // attachments are inspectable; send the plain prompt only.
-        val runtimePrompt = if (attachments.isEmpty() || _state.value.agentKind.isLocalGguf) {
+        val runtimePrompt = if (attachments.isEmpty() || _state.value.agentKind.isBundleFree) {
             requestText
         } else buildString {
             appendLine(requestText)
@@ -5501,7 +5726,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             history = history,
             // Provider profile is a dummy for local GGUF; the bridge ignores it.
             provider = state.value.provider,
-            selectedSkill = if (state.value.agentKind.isLocalGguf) null else selectedSkill,
+            selectedSkill = if (state.value.agentKind.isBundleFree) null else selectedSkill,
         )
         viewModelScope.launch {
             activeRuntimeRequest?.let { request ->
@@ -5972,7 +6197,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun retryWithNextApiKey(event: RuntimeEvent.SessionFailed): Boolean {
         val current = _state.value
-        if (current.agentKind == AgentKind.ANTIGRAVITY || current.agentKind.isLocalGguf) return false
+        if (current.agentKind == AgentKind.ANTIGRAVITY || current.agentKind.isBundleFree) return false
         if (!current.isRunning || current.activeSessionId != event.sessionId) return false
         if (!isApiKeyFailure(event.reason)) return false
         val request = activeRuntimeRequest ?: return false

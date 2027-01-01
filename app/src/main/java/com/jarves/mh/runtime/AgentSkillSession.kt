@@ -67,6 +67,7 @@ internal class AgentSkillSession private constructor(
                     AgentKind.DEEPSEEK_HARNESS -> "/root/.agents/skills"
                     AgentKind.ANTIGRAVITY -> "/root/.gemini/config/skills"
                     AgentKind.LOCAL_GGUF -> "/root/.local-gguf/skills"
+                    AgentKind.HERMES -> "/root/.hermes/skills"
                 }
                 val competing = when (kind) {
                     AgentKind.OPENCODE -> listOf(".opencode/skills")
@@ -74,6 +75,7 @@ internal class AgentSkillSession private constructor(
                     AgentKind.DEEPSEEK_HARNESS -> listOf(".agents/skills", ".dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf(".agents/skills", ".agent/skills")
                     AgentKind.LOCAL_GGUF -> emptyList()
+                    AgentKind.HERMES -> emptyList()
                 }
                 val legacyPersonal = when (kind) {
                     AgentKind.OPENCODE -> emptyList()
@@ -81,6 +83,7 @@ internal class AgentSkillSession private constructor(
                     AgentKind.DEEPSEEK_HARNESS -> listOf("root/.dsh/skills")
                     AgentKind.ANTIGRAVITY -> listOf("root/.gemini/antigravity-cli/skills", "root/.gemini/skills")
                     AgentKind.LOCAL_GGUF -> emptyList()
+                    AgentKind.HERMES -> emptyList()
                 }
                 for (skill in enabled) {
                     if (skill.name == REA_SKILL && selected != REA_SKILL && !OnDeviceRea(context).skillInstalled()) continue
@@ -149,6 +152,7 @@ internal class AgentSkillSession private constructor(
                     }
                     // Local GGUF chat has no tools/MCP.
                     AgentKind.LOCAL_GGUF -> emptyList()
+                    AgentKind.HERMES -> emptyList()
                 }
                 val status = if (reaEnabled) statusFile(context, kind) else null
                 return AgentSkillSession(
