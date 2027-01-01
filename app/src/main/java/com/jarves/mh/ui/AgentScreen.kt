@@ -347,6 +347,7 @@ fun AgentScreen(
     fun discoverModels() {
         val effectiveKey = apiKey.trim().ifBlank { newApiKey.trim() }
         val supportsPublicDiscovery = selectedKind == ProviderKind.LLM_ROUTER ||
+            selectedKind == ProviderKind.KILO ||
             selectedKind == ProviderKind.OPENCODE_ZEN ||
             selectedKind == ProviderKind.OPENCODE_GO ||
             selectedKind == ProviderKind.CUSTOM // self-hosted servers often need no key
@@ -2647,7 +2648,28 @@ private fun defaultModelsForProvider(kind: ProviderKind, context: android.conten
         DiscoveredModel("claude-haiku-5-5", "Claude Haiku 5.5"),
     )
     ProviderKind.NVIDIA_NIM -> listOf(
-        DiscoveredModel(ProviderKind.NVIDIA_NIM.defaultModel, "Qwen 2.5 Coder 32B"),
+        DiscoveredModel(ProviderKind.NVIDIA_NIM.defaultModel, "GLM-5.3 Flash", isFree = true),
+    )
+    ProviderKind.GEMINI -> listOf(
+        DiscoveredModel(ProviderKind.GEMINI.defaultModel, "Gemini 3.1 Flash-Lite", isFree = true),
+    )
+    ProviderKind.INFERWAY -> listOf(
+        DiscoveredModel(ProviderKind.INFERWAY.defaultModel, "Qwen4 35B A3B Uncensored", isFree = true),
+    )
+    ProviderKind.KILO -> listOf(
+        DiscoveredModel(ProviderKind.KILO.defaultModel, "Kilo Auto (Free)", isFree = true),
+        DiscoveredModel("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning", isFree = true),
+        DiscoveredModel("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra", isFree = true),
+    )
+    ProviderKind.ZAI -> listOf(
+        DiscoveredModel(ProviderKind.ZAI.defaultModel, "GLM-4.7 Flash", isFree = true),
+        DiscoveredModel("glm-4.5-flash", "GLM-4.5 Flash", isFree = true),
+        DiscoveredModel("glm-4.6v-flash", "GLM-4.6V Flash (vision)", isFree = true),
+    )
+    ProviderKind.GROQ -> listOf(
+        DiscoveredModel(ProviderKind.GROQ.defaultModel, "GPT-OSS 120B", isFree = true),
+        DiscoveredModel("openai/gpt-oss-20b", "GPT-OSS 20B", isFree = true),
+        DiscoveredModel("qwen/qwen3.8-27b", "Qwen3.8 27B", isFree = true),
     )
     ProviderKind.ANTHROPIC -> listOf(
         DiscoveredModel("claude-3-7-sonnet-20250219", "Claude 3.7 Sonnet (Hybrid)"),
@@ -2655,10 +2677,10 @@ private fun defaultModelsForProvider(kind: ProviderKind, context: android.conten
         DiscoveredModel("claude-3-5-haiku-20241022", "Claude 3.5 Haiku"),
     )
     ProviderKind.LLM_ROUTER -> listOf(
-        DiscoveredModel("deepseek/deepseek-r1", "DeepSeek R1 (via OpenRouter)"),
-        DiscoveredModel("anthropic/claude-3.7-sonnet", "Claude 3.7 Sonnet"),
-        DiscoveredModel("openai/gpt-4o", "GPT-4o"),
-        DiscoveredModel("meta-llama/llama-3.3-70b-instruct", "Llama 3.3 70B"),
+        DiscoveredModel("openrouter/free", "Free Models Router", isFree = true),
+        DiscoveredModel("z-ai/glm-5.3:free", "GLM-5.3", isFree = true),
+        DiscoveredModel("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra", isFree = true),
+        DiscoveredModel("google/gemma-4-31b-it:free", "Gemma 4 31B", isFree = true),
     )
     ProviderKind.KIMI -> listOf(
         DiscoveredModel("kimi-k2.6", "Kimi K2.6"),

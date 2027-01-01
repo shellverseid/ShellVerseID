@@ -3121,6 +3121,11 @@ private fun providerTitleResource(provider: ProviderKind): Int = when (provider)
     ProviderKind.OPENCODE_ZEN -> R.string.provider_title_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_title_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_title_nvidia
+    ProviderKind.GEMINI -> R.string.provider_title_gemini
+    ProviderKind.INFERWAY -> R.string.provider_title_inferway
+    ProviderKind.GROQ -> R.string.provider_title_groq
+    ProviderKind.KILO -> R.string.provider_title_kilo
+    ProviderKind.ZAI -> R.string.provider_title_zai
     ProviderKind.CUSTOM -> R.string.provider_title_custom
 }
 
@@ -3130,10 +3135,16 @@ private fun providerSubtitleResource(provider: ProviderKind): Int = when (provid
     ProviderKind.ANTHROPIC -> R.string.provider_subtitle_anthropic
     ProviderKind.LLM_ROUTER -> R.string.provider_subtitle_openrouter
     ProviderKind.DEEPSEEK -> R.string.provider_subtitle_deepseek
-    ProviderKind.KIMI, ProviderKind.CUSTOM -> R.string.provider_subtitle_anthropic_compatible
+    ProviderKind.KIMI -> R.string.provider_subtitle_anthropic_compatible
     ProviderKind.OPENCODE_ZEN -> R.string.provider_subtitle_opencode
     ProviderKind.OPENCODE_GO -> R.string.provider_subtitle_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_subtitle_nvidia
+    ProviderKind.GEMINI -> R.string.provider_subtitle_gemini
+    ProviderKind.INFERWAY -> R.string.provider_subtitle_inferway
+    ProviderKind.GROQ -> R.string.provider_subtitle_groq
+    ProviderKind.KILO -> R.string.provider_subtitle_kilo
+    ProviderKind.ZAI -> R.string.provider_subtitle_zai
+    ProviderKind.CUSTOM -> R.string.provider_subtitle_custom
 }
 
 @Composable
@@ -3151,6 +3162,11 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_ZEN -> Color(0xFF22C55E)
         ProviderKind.OPENCODE_GO -> Color(0xFF0EA5E9)
         ProviderKind.NVIDIA_NIM -> Color(0xFF76B900)
+        ProviderKind.GEMINI -> Color(0xFF4285F4)
+        ProviderKind.INFERWAY -> Color(0xFFE879F9)
+        ProviderKind.GROQ -> Color(0xFFF55036)
+        ProviderKind.KILO -> Color(0xFF22C55E)
+        ProviderKind.ZAI -> Color(0xFF3859FF)
         ProviderKind.CUSTOM -> PocketOrange
     }
     val mark = when (provider) {
@@ -3162,6 +3178,11 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_ZEN -> "Z"
         ProviderKind.OPENCODE_GO -> "GO"
         ProviderKind.NVIDIA_NIM -> "NV"
+        ProviderKind.GEMINI -> "G"
+        ProviderKind.INFERWAY -> "IN"
+        ProviderKind.GROQ -> "GQ"
+        ProviderKind.KILO -> "KG"
+        ProviderKind.ZAI -> "Z"
         ProviderKind.CUSTOM -> "<>"
     }
 
@@ -4437,6 +4458,7 @@ private fun ReadOnlyProjectScreen(
                 taskFinishedAtMillis = null,
                 thinkingActive = false,
                 agentKind = state.agentKind,
+                agentLabel = activeAgentLabel(state),
                 pendingAttachments = emptyList(),
                 onAttach = {},
                 onRemoveAttachment = {},
@@ -4849,6 +4871,7 @@ private fun WorkspaceScreen(
                     taskFinishedAtMillis = state.taskFinishedAtMillis,
                     thinkingActive = state.liveThinking,
                     agentKind = state.agentKind,
+                    agentLabel = activeAgentLabel(state),
                     pendingAttachments = state.pendingAttachments,
                     selectedSkill = selectedSkill,
                     skillProjectId = state.activeProject?.id,
@@ -6388,6 +6411,18 @@ private fun createCameraPhotoUri(context: Context): Uri {
     return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 }
 
+/** "Agent · model" shown above the prompt so it is always clear who will answer. */
+@Composable
+private fun activeAgentLabel(state: AppUiState): String {
+    val model = when (state.agentKind) {
+        AgentKind.ANTIGRAVITY -> state.antigravityModel
+        AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.displayName.orEmpty()
+        else -> state.provider.model
+    }.trim()
+    val agent = state.agentKind.localizedTitle()
+    return if (model.isBlank()) agent else "$agent · $model"
+}
+
 @Composable
 private fun ChatTab(
     messages: List<ChatMessage>,
@@ -6402,6 +6437,7 @@ private fun ChatTab(
     taskFinishedAtMillis: Long?,
     thinkingActive: Boolean,
     agentKind: AgentKind,
+    agentLabel: String = "",
     pendingAttachments: List<ChatAttachment>,
     onAttach: () -> Unit,
     onRemoveAttachment: (String) -> Unit,
@@ -6593,6 +6629,35 @@ private fun ChatTab(
                 }
 
                 val canSend = (prompt.isNotBlank() && prompt != "/") || pendingAttachments.isNotEmpty()
+
+                if (agentLabel.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .background(Color(0xFF58C99C), CircleShape),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                agentLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
 
                 Surface(
                     shape = RoundedCornerShape(26.dp),

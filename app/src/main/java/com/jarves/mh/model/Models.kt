@@ -21,7 +21,7 @@ enum class ProviderKind(
 ) {
     CLAUDE("Claude subscription", "Pro, Max, Team or Enterprise", ProviderProtocol.CLAUDE_LOGIN, "", "default"),
     ANTHROPIC("Anthropic API", "Usage billed through Console", ProviderProtocol.ANTHROPIC, "https://api.anthropic.com", "claude-sonnet-4-6"),
-    LLM_ROUTER("OpenRouter", "Use your OpenRouter API key", ProviderProtocol.OPENROUTER, "https://openrouter.ai/api", "~anthropic/claude-sonnet-latest"),
+    LLM_ROUTER("OpenRouter", "Free models (:free), resets daily", ProviderProtocol.OPENROUTER, "https://openrouter.ai/api", "openrouter/free"),
     DEEPSEEK("DeepSeek", "Use your DeepSeek API key", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.deepseek.com/anthropic", "deepseek-v4-flash"),
     KIMI("Kimi", "Anthropic-compatible endpoint", ProviderProtocol.ANTHROPIC_GATEWAY, "https://api.moonshot.ai/anthropic", "kimi-k2.6", true),
     OPENCODE_ZEN(
@@ -44,10 +44,55 @@ enum class ProviderKind(
     ),
     NVIDIA_NIM(
         "NVIDIA NIM",
-        "OpenAI-compatible models hosted by NVIDIA",
+        "Free endpoints, incl. GLM-5.3 Flash",
         ProviderProtocol.OPENAI_CHAT,
         "https://integrate.api.nvidia.com/v1",
-        "qwen/qwen2.5-coder-32b-instruct",
+        "z-ai/glm-5.3-flash",
+        fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    GEMINI(
+        "Google Gemini",
+        "Free daily quota, Flash-Lite",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "gemini-3.1-flash-lite",
+        fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    INFERWAY(
+        "Inferway",
+        "Free uncensored models",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://api.inferway.ai/v1",
+        "qwen/qwen4-35b-a3b-uncensored",
+        fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    GROQ(
+        "Groq",
+        "Free and very fast, small limits",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://api.groq.com/openai/v1",
+        "openai/gpt-oss-120b",
+        fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    KILO(
+        "Kilo Gateway",
+        "Free models, 200 requests/hour",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://ai-gateway.kilo.ai/api/v1",
+        "kilo-auto/free",
+        fixedBaseUrl = true,
+        fixedProtocol = true,
+    ),
+    ZAI(
+        "Z.ai",
+        "Free GLM Flash models",
+        ProviderProtocol.OPENAI_CHAT,
+        "https://api.z.ai/api/paas/v4",
+        "glm-4.7-flash",
         fixedBaseUrl = true,
         fixedProtocol = true,
     ),
@@ -122,39 +167,44 @@ val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
 /** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
 val AgentKind.isLocalGguf: Boolean get() = this == AgentKind.LOCAL_GGUF
 
-/** Provider kinds usable with [AgentKind.OPENCODE]: key-based only, no Claude subscription login. */
-val OPENCODE_PROVIDERS: Set<ProviderKind> = setOf(
-    ProviderKind.ANTHROPIC,
-    ProviderKind.LLM_ROUTER,
-    ProviderKind.DEEPSEEK,
-    ProviderKind.KIMI,
-    ProviderKind.OPENCODE_GO,
+/**
+ * Curated free providers, in recommendation order. Paid presets (Anthropic,
+ * DeepSeek, Kimi, OpenCode Go) stay in the enum so saved profiles still load,
+ * but they are no longer offered; Custom API remains for any other endpoint.
+ */
+val FREE_PROVIDERS: List<ProviderKind> = listOf(
     ProviderKind.NVIDIA_NIM,
+    ProviderKind.GEMINI,
+    ProviderKind.KILO,
+    ProviderKind.LLM_ROUTER,
+    ProviderKind.ZAI,
+    ProviderKind.INFERWAY,
+    ProviderKind.GROQ,
+    ProviderKind.KILO,
+    ProviderKind.ZAI,
     ProviderKind.CUSTOM,
 )
 
+/** Provider kinds usable with [AgentKind.OPENCODE]: key-based only, no Claude subscription login. */
+val OPENCODE_PROVIDERS: Set<ProviderKind> = FREE_PROVIDERS.toSet()
+
 /** Provider kinds usable with [AgentKind.DEEPSEEK_HARNESS]. Claude OAuth login has no dsh equivalent. */
-val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = setOf(
-    ProviderKind.DEEPSEEK,
-    ProviderKind.ANTHROPIC,
-    ProviderKind.LLM_ROUTER,
-    ProviderKind.KIMI,
-    ProviderKind.NVIDIA_NIM,
-    ProviderKind.OPENCODE_GO,
-    ProviderKind.CUSTOM,
-)
+val DEEPSEEK_HARNESS_PROVIDERS: Set<ProviderKind> = FREE_PROVIDERS.toSet()
 
 val DSH_PROTOCOL_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.KIMI,
     ProviderKind.OPENCODE_ZEN,
     ProviderKind.NVIDIA_NIM,
+    ProviderKind.GEMINI,
+    ProviderKind.INFERWAY,
+    ProviderKind.GROQ,
     ProviderKind.CUSTOM,
 )
 
 fun defaultDshApiForProvider(kind: ProviderKind): String = when (kind) {
     ProviderKind.OPENCODE_ZEN -> "openai-responses"
     ProviderKind.OPENCODE_GO -> "anthropic-messages"
-    ProviderKind.NVIDIA_NIM -> "openai-completions"
+    ProviderKind.NVIDIA_NIM, ProviderKind.GEMINI, ProviderKind.INFERWAY, ProviderKind.GROQ, ProviderKind.KILO, ProviderKind.ZAI -> "openai-completions"
     else -> "anthropic-messages"
 }
 
@@ -222,8 +272,7 @@ fun providerProtocolForAgent(profile: ProviderProfile, agent: AgentKind): Provid
  * still load; [AppPreferences.loadProvider] moves them to the agent's default provider.
  */
 fun providersForAgent(agent: AgentKind): List<ProviderKind> = when (agent) {
-    AgentKind.OPENCODE -> ProviderKind.entries.filter { it in OPENCODE_PROVIDERS }
-    AgentKind.DEEPSEEK_HARNESS -> ProviderKind.entries.filter { it in DEEPSEEK_HARNESS_PROVIDERS }
+    AgentKind.OPENCODE, AgentKind.DEEPSEEK_HARNESS -> FREE_PROVIDERS
     AgentKind.CLAUDE_CODE -> ProviderKind.entries.filterNot { it == ProviderKind.OPENCODE_ZEN }
     AgentKind.ANTIGRAVITY -> emptyList()
     AgentKind.LOCAL_GGUF -> emptyList()

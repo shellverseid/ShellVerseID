@@ -221,12 +221,12 @@
     <string name="provider_title_custom">API Kustom</string>
     <string name="provider_subtitle_claude">Pro, Max, Team, atau Enterprise</string>
     <string name="provider_subtitle_anthropic">Penggunaan ditagih melalui Console</string>
-    <string name="provider_subtitle_openrouter">Gunakan API key OpenRouter-mu</string>
+    <string name="provider_subtitle_openrouter">Model gratis (:free), reset harian</string>
     <string name="provider_subtitle_deepseek">Gunakan API key DeepSeek-mu</string>
     <string name="provider_subtitle_anthropic_compatible">Endpoint kompatibel Anthropic</string>
     <string name="provider_subtitle_opencode">Model melalui gateway OpenCode Zen</string>
     <string name="provider_subtitle_opencode_go">Model melalui langganan OpenCode Go</string>
-    <string name="provider_subtitle_nvidia">Model kompatibel OpenAI yang di-hosting NVIDIA</string>
+    <string name="provider_subtitle_nvidia">Endpoint gratis, termasuk GLM-5.3 Flash</string>
     <string name="provider_gateway_protocol">Protokol gateway</string>
     <string name="provider_gateway_protocol_help">Pilih protokol yang digunakan gateway-mu; DeepSeek Harness akan mengarahkannya secara langsung.</string>
     <string name="provider_models_found">Ditemukan %1$d model yang tersedia.</string>
@@ -389,4 +389,15 @@
     <string name="diagnostics_cache_cleared">Output runtime sekali pakai dibersihkan</string>
     <string name="agent_title_opencode">OpenCode</string>
     <string name="agent_subtitle_opencode">Agen coding open-source · dukungan provider luas</string>
+    <string name="provider_title_gemini">Google Gemini</string>
+    <string name="provider_title_inferway">Inferway</string>
+    <string name="provider_subtitle_gemini">Kuota gratis harian, Flash-Lite</string>
+    <string name="provider_subtitle_inferway">Model uncensored gratis</string>
+    <string name="provider_subtitle_custom">Endpoint sendiri, protokol apa pun</string>
+    <string name="provider_title_groq">Groq</string>
+    <string name="provider_subtitle_groq">Gratis dan sangat cepat, limit kecil</string>
+    <string name="provider_title_kilo">Kilo Gateway</string>
+    <string name="provider_subtitle_kilo">Model gratis, 200 request/jam</string>
+    <string name="provider_title_zai">Z.ai</string>
+    <string name="provider_subtitle_zai">Model GLM Flash gratis</string>
 </resources>

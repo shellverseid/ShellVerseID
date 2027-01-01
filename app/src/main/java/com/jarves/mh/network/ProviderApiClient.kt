@@ -70,7 +70,10 @@ class ProviderApiClient(private val context: Context? = null) {
                     break // Same key will fail on every variant; stop burning requests.
                 }
                 response.code in 200..299 -> {
-                    val models = chatCapableModels(ModelResponseParser.parse(response.body), endpoint)
+                    val models = markKnownFreeModels(
+                        chatCapableModels(ModelResponseParser.parse(response.body), endpoint),
+                        endpoint,
+                    )
                     if (models.isNotEmpty()) return@withContext ModelDiscoveryResult.Success(models, endpoint)
                     lastMessage = text(
                         R.string.rt_api_empty_model_list,
@@ -105,6 +108,26 @@ class ProviderApiClient(private val context: Context? = null) {
             NON_CHAT_NVIDIA_MODEL_MARKERS.any { it in id }
         }
         return chat.ifEmpty { models }
+    }
+
+    /**
+     * NVIDIA's /models response carries no pricing or free flag, so the Free badge
+     * would never show there. The NGC catalog behind build.nvidia.com does label
+     * its free preview endpoints; intersect the discovered models with that list
+     * (no key or custom headers are sent). If the catalog cannot be read, fall
+     * back to the last known free chat models so the badge still works offline.
+     */
+    private fun markKnownFreeModels(models: List<DiscoveredModel>, endpoint: String): List<DiscoveredModel> {
+        if (!endpoint.contains("integrate.api.nvidia.com")) return models
+        val catalog = request(
+            NVIDIA_FREE_CATALOG_URL, "GET", "", protocol = ProviderProtocol.OPENAI_CHAT,
+        )
+        val freeKeys = if (catalog.code in 200..299) {
+            NvidiaFreeCatalogParser.parse(catalog.body)
+        } else {
+            emptySet()
+        }.ifEmpty { KNOWN_NVIDIA_FREE_MODEL_IDS.map(::normalizeModelKey).toSet() }
+        return markFreeModels(models, freeKeys)
     }
 
     suspend fun validate(
@@ -367,6 +390,28 @@ class ProviderApiClient(private val context: Context? = null) {
             "nemoretriever", "clip", "deplot", "kosmos", "cosmos-predict", "guard",
             "reward", "video-detector", "nemotron-parse",
         )
+        // NGC catalog search filtered to the free preview ("Free Endpoint") label.
+        const val NVIDIA_FREE_CATALOG_URL =
+            "https://api.ngc.nvidia.com/v2/search/catalog/resources/ENDPOINT?q=" +
+                "%7B%22filters%22%3A%5B%7B%22field%22%3A%22label%22%2C%22value%22%3A" +
+                "%22nim_type_preview%22%7D%5D%2C%22page%22%3A0%2C%22pageSize%22%3A100" +
+                "%2C%22query%22%3A%22%2A%22%7D"
+        // Last verified free NVIDIA chat models (2026-12-28); only a fallback for
+        // when the live catalog cannot be read, never the primary source.
+        val KNOWN_NVIDIA_FREE_MODEL_IDS = listOf(
+            "z-ai/glm-5.3-flash",
+            "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "thinkingmachines/inkling-2-mini",
+            "thinkingmachines/inkling-2-small",
+            "moonshotai/kimi-k3.1-pro",
+            "poolside/laguna-xs-2.1",
+            "minimaxai/minimax-m3.1-flash",
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia/nemotron-3.5-bolt-e4b",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "stepfun-ai/step-5-preview",
+        )
     }
 }
 
@@ -389,11 +434,22 @@ object ModelResponseParser {
                         if (id.isNotBlank()) {
                             val label = item.optString("display_name").ifBlank { item.optString("displayName") }.ifBlank { id }
                             val pricing = item.optJSONObject("pricing")
-                            val free = id.endsWith(":free", ignoreCase = true) || pricing?.let {
-                                listOf("prompt", "completion", "request").all { field ->
-                                    it.has(field) && it.optString(field).toDoubleOrNull() == 0.0
-                                }
-                            } == true
+                            val free = id.endsWith(":free", ignoreCase = true) ||
+                                id.endsWith("-free", ignoreCase = true) ||
+                                listOf("free", "is_free", "free_endpoint", "isFree")
+                                    .any { item.optBoolean(it, false) } ||
+                                listOf("labels", "tags").any { field ->
+                                    val values = item.optJSONArray(field)
+                                    values != null && (0 until values.length()).any { i ->
+                                        values.optString(i).trim().lowercase() in
+                                            setOf("free", "free endpoint", "nim_type_preview")
+                                    }
+                                } ||
+                                pricing?.let {
+                                    listOf("prompt", "completion", "request").all { field ->
+                                        it.has(field) && it.optString(field).toDoubleOrNull() == 0.0
+                                    }
+                                } == true
                             add(DiscoveredModel(id, label, free))
                         }
                     }
@@ -401,6 +457,53 @@ object ModelResponseParser {
             }
         }.distinctBy { it.id }.sortedWith(compareByDescending<DiscoveredModel> { it.isFree }.thenBy { it.displayName.lowercase() })
     }.getOrDefault(emptyList())
+}
+
+/**
+ * Catalog slugs and API model IDs spell versions differently
+ * ("glm-5-3-flash" vs "z-ai/glm-5.3-flash", "kimi-k3_1-pro" vs
+ * "moonshotai/kimi-k3.1-pro"), so compare on a normalized key.
+ */
+internal fun normalizeModelKey(id: String): String =
+    id.trim().lowercase().replace('.', '-').replace('_', '-')
+
+/** Marks models whose full ID or bare name is in [freeKeys], free ones first. */
+internal fun markFreeModels(models: List<DiscoveredModel>, freeKeys: Set<String>): List<DiscoveredModel> =
+    models.map { model ->
+        val full = normalizeModelKey(model.id)
+        val bare = full.substringAfterLast('/')
+        if (model.isFree || full in freeKeys || bare in freeKeys) model.copy(isFree = true) else model
+    }.sortedWith(compareByDescending<DiscoveredModel> { it.isFree }.thenBy { it.displayName.lowercase() })
+
+/**
+ * Reads NVIDIA's NGC catalog search response (free preview endpoints) into
+ * normalized "publisher/name" and bare-name keys for [markFreeModels].
+ */
+object NvidiaFreeCatalogParser {
+    fun parse(json: String): Set<String> = runCatching {
+        val results = JSONObject(json).optJSONArray("results") ?: JSONArray()
+        buildSet {
+            for (i in 0 until results.length()) {
+                val resources = results.optJSONObject(i)?.optJSONArray("resources") ?: continue
+                for (j in 0 until resources.length()) {
+                    val resource = resources.optJSONObject(j) ?: continue
+                    val name = resource.optString("name").trim()
+                    if (name.isBlank()) continue
+                    add(normalizeModelKey(name))
+                    val labels = resource.optJSONArray("labels") ?: continue
+                    for (k in 0 until labels.length()) {
+                        val label = labels.optJSONObject(k) ?: continue
+                        if (label.optString("key") != "publisher") continue
+                        val publishers = label.optJSONArray("values") ?: continue
+                        for (m in 0 until publishers.length()) {
+                            val publisher = publishers.optString(m).trim()
+                            if (publisher.isNotBlank()) add(normalizeModelKey("$publisher/$name"))
+                        }
+                    }
+                }
+            }
+        }
+    }.getOrDefault(emptySet())
 }
 
 /** OpenCode Go lives under /inference/go/; OpenCode Zen shares the host but not this path. */

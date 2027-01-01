@@ -221,12 +221,12 @@
     <string name="provider_title_custom">Custom API</string>
     <string name="provider_subtitle_claude">Pro, Max, Team or Enterprise</string>
     <string name="provider_subtitle_anthropic">Usage billed through Console</string>
-    <string name="provider_subtitle_openrouter">Use your OpenRouter API key</string>
+    <string name="provider_subtitle_openrouter">Free models (:free), resets daily</string>
     <string name="provider_subtitle_deepseek">Use your DeepSeek API key</string>
     <string name="provider_subtitle_anthropic_compatible">Anthropic-compatible endpoint</string>
     <string name="provider_subtitle_opencode">Models through the OpenCode Zen gateway</string>
     <string name="provider_subtitle_opencode_go">Models through the OpenCode Go subscription</string>
-    <string name="provider_subtitle_nvidia">OpenAI-compatible models hosted by NVIDIA</string>
+    <string name="provider_subtitle_nvidia">Free endpoints, incl. GLM-5.3 Flash</string>
     <string name="provider_gateway_protocol">Gateway protocol</string>
     <string name="provider_gateway_protocol_help">Pick the protocol your gateway speaks; DeepSeek Harness routes it directly.</string>
     <string name="provider_models_found">Found %1$d available models.</string>
@@ -389,4 +389,15 @@
     <string name="diagnostics_inactive_stopped">Inactive processes stopped</string>
     <string name="diagnostics_cache_busy">Wait for active work to finish before clearing output</string>
     <string name="diagnostics_cache_cleared">Disposable runtime output cleared</string>
+    <string name="provider_title_gemini">Google Gemini</string>
+    <string name="provider_title_inferway">Inferway</string>
+    <string name="provider_subtitle_gemini">Free daily quota, Flash-Lite</string>
+    <string name="provider_subtitle_inferway">Free uncensored models</string>
+    <string name="provider_subtitle_custom">Your own endpoint, any protocol</string>
+    <string name="provider_title_groq">Groq</string>
+    <string name="provider_subtitle_groq">Free and very fast, small limits</string>
+    <string name="provider_title_kilo">Kilo Gateway</string>
+    <string name="provider_subtitle_kilo">Free models, 200 requests/hour</string>
+    <string name="provider_title_zai">Z.ai</string>
+    <string name="provider_subtitle_zai">Free GLM Flash models</string>
 </resources>

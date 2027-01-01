@@ -28,7 +28,20 @@ class OpenCodeBridgeTest {
         assertFalse(ProviderKind.CLAUDE in providers)
         assertFalse(ProviderKind.OPENCODE_ZEN in providers)
         assertTrue(ProviderKind.CUSTOM in providers)
-        assertTrue(ProviderKind.OPENCODE_GO in providers)
+        // Curated free list only; paid presets are no longer offered.
+        assertEquals(
+            listOf(
+                ProviderKind.NVIDIA_NIM,
+                ProviderKind.GEMINI,
+                ProviderKind.KILO,
+                ProviderKind.LLM_ROUTER,
+                ProviderKind.ZAI,
+                ProviderKind.INFERWAY,
+                ProviderKind.GROQ,
+                ProviderKind.CUSTOM,
+            ),
+            providers,
+        )
     }
 
     @Test

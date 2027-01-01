@@ -305,11 +305,10 @@ class AppPreferences(private val context: Context) {
             storedBaseUrl == ProviderKind.ANTHROPIC.defaultBaseUrl &&
             storedModel == ProviderKind.ANTHROPIC.defaultModel
         val kind = when {
-            agent == null -> storedKind ?: ProviderKind.ANTHROPIC
-            agent == AgentKind.DEEPSEEK_HARNESS && (!hasAgentProfile || legacyClaudeDefaultInDeepSeek) -> ProviderKind.DEEPSEEK
+            agent == null -> storedKind ?: ProviderKind.NVIDIA_NIM
+            agent == AgentKind.DEEPSEEK_HARNESS && (!hasAgentProfile || legacyClaudeDefaultInDeepSeek) -> ProviderKind.NVIDIA_NIM
             storedKind != null && storedKind in providersForAgent(agent) -> storedKind
-            agent == AgentKind.DEEPSEEK_HARNESS -> ProviderKind.DEEPSEEK
-            else -> ProviderKind.ANTHROPIC
+            else -> ProviderKind.NVIDIA_NIM
         }
         val useStoredValues = storedKind == kind
         val savedModel = if (useStoredValues) {

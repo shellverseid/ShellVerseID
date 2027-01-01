@@ -352,7 +352,7 @@ data class AppUiState(
     val onboardingComplete: Boolean = false,
     val backgroundSetupComplete: Boolean = false,
     val initialLanguageSelected: Boolean = false,
-    val provider: ProviderProfile = ProviderProfile(ProviderKind.ANTHROPIC),
+    val provider: ProviderProfile = ProviderProfile(ProviderKind.NVIDIA_NIM),
     val activeApiKeyName: String? = null,
     val themeMode: com.jarves.mh.ui.theme.AppThemeMode = com.jarves.mh.ui.theme.AppThemeMode.DARK,
     val languageCode: String = "system",

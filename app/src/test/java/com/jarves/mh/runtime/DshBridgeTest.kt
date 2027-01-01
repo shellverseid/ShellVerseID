@@ -466,15 +466,15 @@ class AgentProviderPresetTest {
     @Test
     fun dshHarnessExcludesClaudeSubscription() {
         assertFalse(ProviderKind.CLAUDE in DEEPSEEK_HARNESS_PROVIDERS)
-        assertTrue(ProviderKind.DEEPSEEK in DEEPSEEK_HARNESS_PROVIDERS)
+        assertFalse(ProviderKind.DEEPSEEK in DEEPSEEK_HARNESS_PROVIDERS)
         assertTrue(ProviderKind.NVIDIA_NIM in DEEPSEEK_HARNESS_PROVIDERS)
-        assertTrue(ProviderKind.OPENCODE_GO in DEEPSEEK_HARNESS_PROVIDERS)
-        assertEquals(7, DEEPSEEK_HARNESS_PROVIDERS.size)
+        assertFalse(ProviderKind.OPENCODE_GO in DEEPSEEK_HARNESS_PROVIDERS)
+        assertEquals(8, DEEPSEEK_HARNESS_PROVIDERS.size)
     }
 
     @Test
-    fun openCodeGoIsOfferedToHarnessAndClaudeCodeOnly() {
-        assertTrue(ProviderKind.OPENCODE_GO in providersForAgent(AgentKind.DEEPSEEK_HARNESS))
+    fun openCodeGoIsOfferedToClaudeCodeOnly() {
+        assertFalse(ProviderKind.OPENCODE_GO in providersForAgent(AgentKind.DEEPSEEK_HARNESS))
         assertTrue(ProviderKind.OPENCODE_GO in providersForAgent(AgentKind.CLAUDE_CODE))
         assertFalse(ProviderKind.OPENCODE_GO in providersForAgent(AgentKind.ANTIGRAVITY))
     }
