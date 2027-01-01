@@ -51,16 +51,16 @@ internal data class RecommendedSkill(val name: String, val url: String)
 
 /** Optional recommendations offered by the "Install extra skills" button; never required. */
 internal val recommendedExtraSkills = listOf(
-    RecommendedSkill("systematic-debugging", "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging"),
-    RecommendedSkill("diagnosing-bugs", "https://github.com/mattpocock/skills/tree/main/skills/engineering/diagnosing-bugs"),
-    RecommendedSkill("test-driven-development", "https://github.com/obra/superpowers/tree/main/skills/test-driven-development"),
-    RecommendedSkill("code-review", "https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review"),
-    RecommendedSkill("brainstorming", "https://github.com/obra/superpowers/tree/main/skills/brainstorming"),
-    RecommendedSkill("resolving-merge-conflicts", "https://github.com/mattpocock/skills/tree/153fc1b93de6584562765cdce299324e1ff9e661/skills/engineering/resolving-merge-conflicts"),
-    RecommendedSkill("pr", "https://github.com/mattpocock/skills/tree/main/skills/engineering/pr"),
-    RecommendedSkill("frontend-design", "https://github.com/anthropics/skills/tree/main/skills/frontend-design"),
-    RecommendedSkill("vercel-react-best-practices", "https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices"),
-    RecommendedSkill("ui-ux-pro-max", "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max"),
+    RecommendedSkill("systematic-debugging", "https://github.com/shellverseid/superpowers/tree/main/skills/systematic-debugging"),
+    RecommendedSkill("diagnosing-bugs", "https://github.com/shellverseid/skills/tree/main/skills/engineering/diagnosing-bugs"),
+    RecommendedSkill("test-driven-development", "https://github.com/shellverseid/superpowers/tree/main/skills/test-driven-development"),
+    RecommendedSkill("code-review", "https://github.com/shellverseid/skills/tree/main/skills/engineering/code-review"),
+    RecommendedSkill("brainstorming", "https://github.com/shellverseid/superpowers/tree/main/skills/brainstorming"),
+    RecommendedSkill("resolving-merge-conflicts", "https://github.com/shellverseid/skills/tree/153fc1b93de6584562765cdce299324e1ff9e661/skills/engineering/resolving-merge-conflicts"),
+    RecommendedSkill("pr", "https://github.com/shellverseid/skills/tree/main/skills/engineering/pr"),
+    RecommendedSkill("frontend-design", "https://github.com/shellverseid/anthropic-skills/tree/main/skills/frontend-design"),
+    RecommendedSkill("vercel-react-best-practices", "https://github.com/shellverseid/agent-skills/tree/main/skills/react-best-practices"),
+    RecommendedSkill("ui-ux-pro-max", "https://github.com/shellverseid/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max"),
 )
 
 internal fun pendingRecommendedSkills(installedNames: Set<String>): List<RecommendedSkill> =
