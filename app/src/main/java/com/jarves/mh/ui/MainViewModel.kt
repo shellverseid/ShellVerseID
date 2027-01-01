@@ -568,10 +568,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val agentRegistry = AgentRegistry.builtIns(
         opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime, localRuntime, hermesRuntime,
+        localModelAvailable = { runCatching { localModelStore.listModels().isNotEmpty() }.getOrDefault(false) },
         hermesConfigured = { preferences.hermesBaseUrl.isNotBlank() },
-    ) {
-        runCatching { localModelStore.listModels().isNotEmpty() }.getOrDefault(false)
-    }
+    )
     private fun activeRuntime(): com.jarves.mh.runtime.RuntimeBridge = agentRegistry.require(_state.value.agentKind).runtime
     private val providerApi = ProviderApiClient(application)
     private fun appUpdater(): AppUpdater = AppUpdater(
