@@ -13,9 +13,9 @@ import androidx.core.view.WindowCompat
 
 // ShellVerseID calm palette: soft plum surfaces with muted pink-cyan accents,
 // easy on the eyes while keeping the launcher logo identity.
-val ShellPink = Color(0xFFD97BA6)
-val ShellPurple = Color(0xFFA78BDB)
-val ShellCyan = Color(0xFF6FC3D4)
+val ShellPink = Color(0xFFE86AA8)
+val ShellPurple = Color(0xFFB79CED)
+val ShellCyan = Color(0xFF4FD2E8)
 val ShellBackground = Color(0xFF000000)
 val ShellSurface = Color(0xFF261D38)
 val ShellSurfaceVariant = Color(0xFF2E2444)
@@ -66,7 +66,7 @@ private val DarkColors = darkColorScheme(
 // Light mode stays in the same galaxy family, just lifted a shade, so the
 // app never falls back to a white/orange look.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFE8A0C4),
+    primary = Color(0xFFF2A8CC),
     onPrimary = Color(0xFF2B0016),
     primaryContainer = Color(0xFF472B4D),
     onPrimaryContainer = Color(0xFFF0D7E6),

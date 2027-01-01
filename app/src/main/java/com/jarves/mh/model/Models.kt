@@ -158,20 +158,19 @@ enum class AgentKind(
     companion object {
         fun fromStored(value: String?): AgentKind {
             val stored = entries.firstOrNull { it.stableId == value || it.name == value }
-            // Claude Code was replaced by OpenCode; migrate stored selections
-            // instead of crashing or resurrecting a retired setup choice.
-            return if (stored == null || stored == CLAUDE_CODE) OPENCODE else stored
+            // Claude Code and Hermes were retired from the UI; migrate stored
+            // selections instead of crashing or resurrecting a retired choice.
+            return if (stored == null || stored == CLAUDE_CODE || stored == HERMES) OPENCODE else stored
         }
     }
 }
 
-/** Agents offered in setup/UI. CLAUDE_CODE is retired and intentionally absent. */
+/** Agents offered in setup/UI. CLAUDE_CODE and HERMES are retired and intentionally absent. */
 val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
     AgentKind.OPENCODE,
     AgentKind.DEEPSEEK_HARNESS,
     AgentKind.ANTIGRAVITY,
     AgentKind.LOCAL_GGUF,
-    AgentKind.HERMES,
 )
 
 /** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
