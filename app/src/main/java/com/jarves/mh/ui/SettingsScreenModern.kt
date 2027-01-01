@@ -115,6 +115,7 @@ import com.jarves.mh.ui.theme.AppLanguage
 import com.jarves.mh.ui.theme.AppThemeMode
 import com.jarves.mh.ui.theme.PocketOrange
 import kotlinx.coroutines.launch
+import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private enum class SettingsSection { APPEARANCE, LANGUAGE, TOOLS, RUNTIME, DIAGNOSTICS, BACKUP, UPDATE_CHANNEL }
 
@@ -187,6 +188,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
+        containerColor = galaxyScaffoldColor(),
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
@@ -220,7 +222,7 @@ fun SettingsScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
             )
         },
     ) { padding ->

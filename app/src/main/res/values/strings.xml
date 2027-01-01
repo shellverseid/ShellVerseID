@@ -44,7 +44,12 @@
     <!-- Theme Modes -->
     <string name="theme_dark">Dark</string>
     <string name="settings_galaxy_background">Galaxy background</string>
-    <string name="settings_galaxy_background_desc">Dim nebula and stars behind chat. Off uses a plain background.</string>
+    <string name="settings_galaxy_background_desc">Dim nebula and stars behind every screen. Off uses a plain background.</string>
+    <string name="galaxy_shortcut_label">Galaxy</string>
+    <string name="galaxy_shortcut_state_on">ON</string>
+    <string name="galaxy_shortcut_state_off">OFF</string>
+    <string name="galaxy_shortcut_on_desc">Galaxy background is on. Tap to turn it off.</string>
+    <string name="galaxy_shortcut_off_desc">Galaxy background is off. Tap to turn it on.</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System</string>
     <string name="theme_dark_subtitle">Dark theme</string>

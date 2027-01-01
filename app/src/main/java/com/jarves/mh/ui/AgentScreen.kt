@@ -134,6 +134,7 @@ import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.ShellGradientBrush
 import com.jarves.mh.ui.theme.ShellOnGradient
 import kotlinx.coroutines.launch
+import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private data class KeyConnectionStatus(
     val message: String,
@@ -857,6 +858,7 @@ fun AgentScreen(
     }
 
     Scaffold(
+        containerColor = galaxyScaffoldColor(),
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 4.dp),
@@ -927,7 +929,7 @@ fun AgentScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
             )
         },
     ) { padding ->

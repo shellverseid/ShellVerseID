@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private data class McpEditor(val server: ManagedMcpServer? = null, val importJson: Boolean = false)
 
@@ -141,7 +142,7 @@ internal fun McpServersScreen(onBack: () -> Unit) {
     LaunchedEffect(store) { operation {} }
     BackHandler { if (!busy) onBack() }
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = galaxyScaffoldColor(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.mcp_title), fontWeight = FontWeight.Bold) },
@@ -168,7 +169,7 @@ internal fun McpServersScreen(onBack: () -> Unit) {
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
             )
         },
     ) { insets ->

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,8 +17,22 @@ import kotlin.random.Random
 
 private data class Star(val x: Float, val y: Float, val radius: Float, val alpha: Float)
 
+/** True when the dim galaxy backdrop is on; screens read it to go transparent. */
+val LocalGalaxyBackground = compositionLocalOf { true }
+
+/** Scaffold/top-bar container: transparent over galaxy, plain background when off. */
+@Composable
+fun galaxyScaffoldColor(): Color =
+    if (LocalGalaxyBackground.current) Color.Transparent else MaterialTheme.colorScheme.background
+
+/** Bottom-bar container: translucent surface over galaxy, plain surface when off. */
+@Composable
+fun galaxyBarColor(): Color =
+    if (LocalGalaxyBackground.current) MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+    else MaterialTheme.colorScheme.surface
+
 /**
- * Dim galaxy backdrop for chat: pink/cyan nebula glows plus a fixed field
+ * Dim galaxy backdrop for every screen: pink/cyan nebula glows plus a fixed field
  * of small stars, drawn on Canvas so it costs no APK size. Alphas stay low
  * enough that message text keeps its contrast.
  */
@@ -28,7 +44,9 @@ fun GalaxyBackground(
 ) {
     val background = MaterialTheme.colorScheme.background
     if (!enabled) {
-        Box(modifier.background(background)) { content() }
+        Box(modifier.background(background)) {
+            CompositionLocalProvider(LocalGalaxyBackground provides enabled) { content() }
+        }
         return
     }
     val stars = remember {
@@ -74,6 +92,6 @@ fun GalaxyBackground(
                 )
             }
         }
-        content()
+        CompositionLocalProvider(LocalGalaxyBackground provides enabled) { content() }
     }
 }
