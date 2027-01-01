@@ -103,6 +103,24 @@ class SkillLibraryTest {
         assertEquals(1, selected.split("agent-memory/SKILL.md").size - 1)
     }
 
+    @Test fun recommendedExtraSkillsAreTenUniqueGithubFolders() {
+        assertEquals(10, recommendedExtraSkills.size)
+        assertEquals(10, recommendedExtraSkills.map { it.name }.distinct().size)
+        assertTrue(recommendedExtraSkills.all { it.url.startsWith("https://github.com/") && "/tree/" in it.url })
+        assertTrue(recommendedExtraSkills.any {
+            it.name == "resolving-merge-conflicts" &&
+                "153fc1b93de6584562765cdce299324e1ff9e661" in it.url
+        })
+        assertTrue(recommendedExtraSkills.any { it.name == "ui-ux-pro-max" && it.url.endsWith(".claude/skills/ui-ux-pro-max") })
+    }
+
+    @Test fun pendingRecommendedSkillsSkipsInstalledNames() {
+        val pending = pendingRecommendedSkills(setOf("brainstorming", "vercel-react-best-practices", "unrelated"))
+        assertEquals(8, pending.size)
+        assertFalse(pending.any { it.name == "brainstorming" || it.name == "vercel-react-best-practices" })
+        assertTrue(pendingRecommendedSkills(recommendedExtraSkills.map { it.name }.toSet()).isEmpty())
+    }
+
     private fun zip(vararg entries: Pair<String, String>): File {
         val target = temporary.newFile()
         ZipOutputStream(target.outputStream()).use { output ->

@@ -40,4 +40,9 @@
     <string name="skills_agent_test_pending">Connection verified when the agent starts</string>
     <string name="skills_catalog_link">Browse more on skills.sh</string>
     <string name="skills_catalog_failed">Could not load more skills.</string>
+    <string name="skills_extra_install">Install extra skills</string>
+    <string name="skills_extra_description">Optional. 10 recommended skills for coding, debugging, and design.</string>
+    <string name="skills_extra_progress">Installing %1$d/%2$d…</string>
+    <string name="skills_extra_result">Done: %1$d installed, %2$d already installed, %3$d failed.</string>
+    <string name="skills_extra_failed">Failed: %1$s</string>
 </resources>

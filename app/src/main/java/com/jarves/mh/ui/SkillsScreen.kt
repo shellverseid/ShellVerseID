@@ -86,6 +86,8 @@ import com.jarves.mh.runtime.RuntimeInstaller
 import com.jarves.mh.runtime.SkillImport
 import com.jarves.mh.runtime.SkillLibrary
 import com.jarves.mh.runtime.featuredSkills
+import com.jarves.mh.runtime.pendingRecommendedSkills
+import com.jarves.mh.runtime.recommendedExtraSkills
 import com.jarves.mh.runtime.readSkill
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +97,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val CATALOG_BATCH_SIZE = 20
+
+private data class ExtraSkillsResult(val installed: Int, val skipped: Int, val failed: List<String>)
 
 private val featuredDirectoryIds = featuredSkills.map { feature ->
     val path = feature.url.removePrefix("https://github.com/")
@@ -140,6 +144,8 @@ internal fun SkillsScreen(
     var pendingRemoval by remember { mutableStateOf<InstalledSkill?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var extraProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var extraResult by remember { mutableStateOf<ExtraSkillsResult?>(null) }
     val failureMessage = stringResource(R.string.skills_failed)
     val searchTerms = query.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
     fun matchesSearch(vararg fields: String) =
@@ -201,6 +207,40 @@ internal fun SkillsScreen(
             val found = withContext(Dispatchers.IO) { source.choices.map { it to readSkill(it).first } }
             choices = found
             staged = source
+        }
+    }
+
+    fun installExtraSkills() {
+        extraResult = null
+        operation {
+            val alreadyInstalled = withContext(Dispatchers.IO) { library.installed().map { it.name }.toSet() }
+            val pending = pendingRecommendedSkills(alreadyInstalled)
+            var installedCount = 0
+            val failed = mutableListOf<String>()
+            pending.forEachIndexed { index, skill ->
+                extraProgress = (index + 1) to pending.size
+                try {
+                    withContext(Dispatchers.IO) {
+                        library.stageGitHub(skill.url, skill.name).use { source ->
+                            val choice = source.choices.firstOrNull {
+                                runCatching { readSkill(it).first }.getOrNull() == skill.name
+                            } ?: source.choices.single()
+                            library.install(choice, source.source, targetProject)
+                        }
+                    }
+                    installedCount++
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    failed += skill.name
+                }
+            }
+            extraProgress = null
+            extraResult = ExtraSkillsResult(
+                installed = installedCount,
+                skipped = recommendedExtraSkills.size - pending.size,
+                failed = failed,
+            )
         }
     }
 
@@ -337,7 +377,7 @@ internal fun SkillsScreen(
                 val hasMoreCatalog = visibleCatalogCount < catalogResults.size || nextCatalogPage != null
                 if (browsingCatalog && hasMoreCatalog && !catalogFailed) {
                     val projectRows = if (projectId == null) 0 else 1
-                    val prefetchIndex = (projectRows + discoveredResults.size + visibleCatalogCount - 3).coerceAtLeast(0)
+                    val prefetchIndex = (1 + projectRows + discoveredResults.size + visibleCatalogCount - 3) // +1: extra-skills card.coerceAtLeast(0)
                     LaunchedEffect(prefetchIndex, listState) {
                         snapshotFlow {
                             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
@@ -368,6 +408,51 @@ internal fun SkillsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (discover) {
+                        item(key = "extra-skills") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.skills_extra_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    OutlinedButton(
+                                        enabled = loaded && !busy,
+                                        onClick = ::installExtraSkills,
+                                    ) { Text(stringResource(R.string.skills_extra_install)) }
+                                    extraProgress?.let { (current, total) ->
+                                        Text(
+                                            stringResource(R.string.skills_extra_progress, current, total),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    extraResult?.let { result ->
+                                        Text(
+                                            stringResource(
+                                                R.string.skills_extra_result,
+                                                result.installed, result.skipped, result.failed.size,
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        if (result.failed.isNotEmpty()) Text(
+                                            stringResource(R.string.skills_extra_failed, result.failed.joinToString(", ")),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (projectId != null) item {
                             FilterChip(
                                 selected = projectOnly,

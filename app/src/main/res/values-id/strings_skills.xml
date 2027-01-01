@@ -40,4 +40,9 @@
     <string name="skills_agent_test_pending">Koneksi diverifikasi saat agen dimulai</string>
     <string name="skills_catalog_link">Jelajahi lainnya di skills.sh</string>
     <string name="skills_catalog_failed">Tidak dapat memuat skill lainnya.</string>
+    <string name="skills_extra_install">Install skill tambahan</string>
+    <string name="skills_extra_description">Opsional. 10 skill rekomendasi untuk coding, debugging, dan desain.</string>
+    <string name="skills_extra_progress">Menginstall %1$d/%2$d…</string>
+    <string name="skills_extra_result">Selesai: %1$d terinstall, %2$d sudah terinstall, %3$d gagal.</string>
+    <string name="skills_extra_failed">Gagal: %1$s</string>
 </resources>
