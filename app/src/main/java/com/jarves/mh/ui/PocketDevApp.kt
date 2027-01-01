@@ -1716,12 +1716,12 @@ private fun AgentChoiceRow(
     onClick: () -> Unit,
 ) {
     val accent = when (agent) {
-        AgentKind.OPENCODE -> Color(0xFFFF2E88)
+        AgentKind.OPENCODE -> Color(0xFFC98AA6)
         AgentKind.CLAUDE_CODE -> Color(0xFFD97757)
         AgentKind.DEEPSEEK_HARNESS -> Color(0xFF4D6BFE)
         AgentKind.ANTIGRAVITY -> Color(0xFF4285F4)
-        AgentKind.LOCAL_GGUF -> Color(0xFF00E5FF)
-        AgentKind.HERMES -> Color(0xFFFF2E88)
+        AgentKind.LOCAL_GGUF -> Color(0xFF8FB8C4)
+        AgentKind.HERMES -> Color(0xFFC98AA6)
     }
     val mark = when (agent) {
         AgentKind.OPENCODE -> "OC"

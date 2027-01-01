@@ -13,13 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-/** Horizontal logo gradient: pink-magenta -> galaxy purple -> cyan. */
+/** Horizontal muted gradient: dusty rose -> soft purple -> soft cyan. */
 val ShellGradientBrush: Brush = Brush.horizontalGradient(
-    colors = listOf(ShellPink, ShellPurple, ShellCyan),
+    colors = listOf(Color(0xFFA85D84), Color(0xFF7A6AA0), Color(0xFF5F8A9A)),
 )
 
-/** Dark text that stays readable across the whole pink-to-cyan gradient. */
-val ShellOnGradient = Color(0xFF160A24)
+/** Soft light text that stays readable across the muted gradient. */
+val ShellOnGradient = Color(0xFFF7F0F7)
 
 /**
  * Primary call-to-action button filled with the logo gradient instead of the

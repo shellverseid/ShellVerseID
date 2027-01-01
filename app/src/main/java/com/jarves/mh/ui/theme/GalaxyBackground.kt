@@ -65,21 +65,21 @@ fun GalaxyBackground(
             // Nebula glows: magenta top-right, cyan bottom-left, purple centre.
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(ShellPink.copy(alpha = 0.16f), Color.Transparent),
+                    colors = listOf(ShellPink.copy(alpha = 0.12f), Color.Transparent),
                     center = Offset(size.width * 0.88f, size.height * 0.06f),
                     radius = size.maxDimension * 0.55f,
                 ),
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(ShellCyan.copy(alpha = 0.11f), Color.Transparent),
+                    colors = listOf(ShellCyan.copy(alpha = 0.08f), Color.Transparent),
                     center = Offset(size.width * 0.08f, size.height * 0.94f),
                     radius = size.maxDimension * 0.50f,
                 ),
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(ShellPurple.copy(alpha = 0.10f), Color.Transparent),
+                    colors = listOf(ShellPurple.copy(alpha = 0.08f), Color.Transparent),
                     center = Offset(size.width * 0.45f, size.height * 0.45f),
                     radius = size.maxDimension * 0.60f,
                 ),
