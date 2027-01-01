@@ -90,6 +90,19 @@ class SkillLibraryTest {
         assertEquals("rea", entry.getJSONObject("config").getString("serverName"))
     }
 
+    @Test fun agentMemoryIsNamedAutomaticallyWithoutManualSelection() {
+        val skills = mapOf(AGENT_MEMORY_SKILL to "/skills/agent-memory")
+        val prompt = buildSkillPrompt("halo", null, skills)
+        assertTrue(prompt.startsWith("halo\n\n"))
+        assertTrue(prompt.contains("/skills/agent-memory/SKILL.md"))
+        assertTrue(prompt.contains("/skills/agent-memory/MEMORY.md"))
+        // No agent-memory installed: the request is untouched.
+        assertEquals("halo", buildSkillPrompt("halo", null, emptyMap()))
+        // Manually selected: named once, not duplicated by the automatic rule.
+        val selected = buildSkillPrompt("halo", AGENT_MEMORY_SKILL, skills)
+        assertEquals(1, selected.split("agent-memory/SKILL.md").size - 1)
+    }
+
     private fun zip(vararg entries: Pair<String, String>): File {
         val target = temporary.newFile()
         ZipOutputStream(target.outputStream()).use { output ->

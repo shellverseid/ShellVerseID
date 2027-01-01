@@ -16,14 +16,8 @@ internal class AgentSkillSession private constructor(
     /** Native MCP server configs for agents whose config the bridge writes (OpenCode). */
     val mcpServers: Map<String, JSONObject> = emptyMap(),
 ) : AutoCloseable {
-    fun prompt(request: String, selected: String?): String {
-        if (selected == null) return request
-        val path = checkNotNull(skills[selected]) { "The selected skill is unavailable in this project." }
-        val rea = if (selected == REA_SKILL) {
-            "\nUse the Mobile Harness REA MCP tools for supported static inspections of project files. Start with inspect_artifact with a path for APK or ZIP inventory. Desktop-only providers are available from Files."
-        } else ""
-        return "$request\n\nUse the selected skill. Read $path/SKILL.md and follow its relevant instructions.$rea"
-    }
+    fun prompt(request: String, selected: String?): String =
+        buildSkillPrompt(request, selected, skills)
 
     override fun close() {
         val status = reaStatus
@@ -167,6 +161,33 @@ internal class AgentSkillSession private constructor(
             }
         }
     }
+}
+
+internal const val AGENT_MEMORY_SKILL = "agent-memory"
+
+/**
+ * Builds the prompt sent to an agent. A manually selected skill is always
+ * named. The agent-memory skill, when installed and enabled, is also named
+ * on every prompt so a new conversation reads it without the user having
+ * to select it first; the wording lets the agent skip re-reading it when
+ * the current conversation already has.
+ */
+internal fun buildSkillPrompt(request: String, selected: String?, skills: Map<String, String>): String {
+    val instructions = mutableListOf<String>()
+    if (selected != null) {
+        val path = checkNotNull(skills[selected]) { "The selected skill is unavailable in this project." }
+        val rea = if (selected == REA_SKILL) {
+            "\nUse the Mobile Harness REA MCP tools for supported static inspections of project files. Start with inspect_artifact with a path for APK or ZIP inventory. Desktop-only providers are available from Files."
+        } else ""
+        instructions += "Use the selected skill. Read $path/SKILL.md and follow its relevant instructions.$rea"
+    }
+    val memoryPath = skills[AGENT_MEMORY_SKILL]
+    if (memoryPath != null && selected != AGENT_MEMORY_SKILL) {
+        instructions += "If you have not already read the agent-memory skill in this conversation, " +
+            "read $memoryPath/SKILL.md and $memoryPath/MEMORY.md before answering and follow them."
+    }
+    if (instructions.isEmpty()) return request
+    return request + "\n\n" + instructions.joinToString("\n")
 }
 
 internal fun mergeSkillMcp(existing: String, name: String, server: JSONObject): String =
