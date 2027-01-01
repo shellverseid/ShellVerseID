@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_settings_summary">Hubungkan tools ke agen coding Anda</string>
+    <string name="mcp_add_server">Tambah server</string>
+    <string name="mcp_import_json">Impor JSON MCP</string>
+    <string name="mcp_edit_server">Edit server</string>
+    <string name="mcp_remove_server">Hapus server</string>
+    <string name="mcp_remove_confirm">Hapus %1$s dari server MCP Anda?</string>
+    <string name="mcp_empty_list">Belum ada server MCP yang ditambahkan.</string>
+    <string name="mcp_operation_failed">Tidak dapat menyelesaikan operasi MCP.</string>
+    <string name="mcp_connection_test">Uji koneksi</string>
+    <string name="mcp_testing">Menguji…</string>
+    <string name="mcp_tools_found">Terhubung · %1$d tools ditemukan</string>
+    <string name="mcp_server_options">Opsi untuk %1$s</string>
+    <string name="mcp_remote_http">HTTP jarak jauh</string>
+    <string name="mcp_local_stdio">Perintah lokal</string>
+    <string name="mcp_legacy_transport">Konfigurasi Claude Code</string>
+    <string name="mcp_server_name">Nama server</string>
+    <string name="mcp_endpoint">URL endpoint MCP</string>
+    <string name="mcp_bearer">Token bearer (opsional)</string>
+    <string name="mcp_command">Executable atau perintah</string>
+    <string name="mcp_args">Argumen (satu per baris)</string>
+    <string name="mcp_enable_for">Aktifkan untuk</string>
+    <string name="mcp_advanced">Pengaturan lanjutan</string>
+    <string name="mcp_headers">Header HTTP (JSON)</string>
+    <string name="mcp_environment">Variabel lingkungan (JSON)</string>
+    <string name="mcp_json_label">JSON konfigurasi MCP</string>
+</resources>

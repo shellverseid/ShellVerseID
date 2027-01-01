@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_title_hermes">Hermes</string>
+    <string name="agent_subtitle_hermes">Server Hermes Agent kamu sendiri · URL + API key</string>
+    <string name="hermes_tab">Hermes</string>
+    <string name="hermes_card_title">Server Hermes</string>
+    <string name="hermes_card_desc">Sambungkan Hermes Agent yang jalan di server kamu sendiri (VPS, server rumah, atau host apa pun). Alamat dan key-nya cuma tersimpan di HP ini.</string>
+    <string name="hermes_server_url">URL server</string>
+    <string name="hermes_server_url_hint">https://example.com</string>
+    <string name="hermes_api_key">API key</string>
+    <string name="hermes_api_key_saved">Tersimpan di HP ini. Kosongkan untuk tetap pakai yang lama.</string>
+    <string name="hermes_model">Model</string>
+    <string name="hermes_save">Simpan</string>
+    <string name="hermes_test_connection">Tes koneksi</string>
+    <string name="hermes_testing">Menghubungkan…</string>
+    <string name="hermes_online">Online</string>
+    <string name="hermes_offline">Offline</string>
+    <string name="hermes_not_configured">Belum diatur</string>
+    <string name="hermes_saved">Pengaturan Hermes tersimpan.</string>
+    <string name="hermes_connected_models">Terhubung · %1$d model ditemukan</string>
+    <string name="hermes_connected_version">Terhubung · Hermes %1$s</string>
+    <string name="hermes_connecting">Menghubungkan ke server Hermes kamu…</string>
+    <string name="hermes_error_not_configured">Server Hermes belum diatur. Buka tab Agent → Hermes, isi URL server dan API key kamu.</string>
+    <string name="hermes_error_invalid_url">URL server Hermes tidak valid. Pakai https:// untuk server publik.</string>
+    <string name="hermes_error_unauthorized">API key Hermes salah atau ditolak server. Periksa lagi key-nya.</string>
+    <string name="hermes_error_unreachable">Server Hermes tidak terjangkau. Periksa URL-nya dan pastikan servernya menyala.</string>
+    <string name="hermes_error_timeout">Server Hermes lama merespons (mungkin sedang bangun dari idle). Coba kirim lagi.</string>
+    <string name="hermes_error_http">Server Hermes error (HTTP %1$d).</string>
+    <string name="hermes_error_empty">Server Hermes tidak mengirim jawaban. Coba lagi.</string>
+    <string name="hermes_error_stopped">Dihentikan pengguna</string>
+</resources>

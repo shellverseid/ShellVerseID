@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fm_new">Baru</string>
+    <string name="fm_new_file">File baru</string>
+    <string name="fm_new_folder">Folder baru</string>
+    <string name="fm_upload_here">Unggah di sini</string>
+    <string name="fm_rename">Ganti nama</string>
+    <string name="fm_delete">Hapus</string>
+    <string name="fm_share">Bagikan</string>
+    <string name="fm_save_copy">Simpan salinan</string>
+    <string name="fm_more_actions">Tindakan lainnya untuk %1$s</string>
+    <string name="fm_name">Nama</string>
+    <string name="fm_create">Buat</string>
+    <string name="fm_delete_title">Hapus %1$s?</string>
+    <string name="fm_delete_file_desc">File ini akan dihapus secara permanen.</string>
+    <string name="fm_delete_folder_desc">Folder ini dan semua isinya akan dihapus secara permanen.</string>
+    <string name="fm_created">%1$s dibuat</string>
+    <string name="fm_renamed">Namanya diganti menjadi %1$s</string>
+    <string name="fm_deleted">%1$s dihapus</string>
+    <string name="fm_saved_copy">Salinan %1$s tersimpan</string>
+    <string name="fm_invalid_name">Masukkan nama yang valid (tanpa garis miring, bukan . atau ..)</string>
+    <string name="fm_exists">%1$s sudah ada</string>
+    <string name="fm_failed">Tidak dapat menyelesaikan: %1$s</string>
+    <string name="fm_busy">Hentikan tugas, perintah terminal, build, atau ekspor yang sedang berjalan terlebih dahulu</string>
+    <string name="fm_share_title">Bagikan %1$s</string>
+    <string name="fm_too_large">%1$s lebih besar dari %2$s yang tersedia untuk unggahan</string>
+    <string name="fm_protected">Item ini dilindungi dan tidak dapat diubah</string>
+    <plurals name="fm_uploaded">
+        <item quantity="one">%1$d file terunggah</item>
+        <item quantity="other">%1$d file terunggah</item>
+    </plurals>
+</resources>
