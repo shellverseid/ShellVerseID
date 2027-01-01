@@ -336,7 +336,10 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
-    GalaxyBackground(Modifier.fillMaxSize(), enabled = state.galaxyBackgroundEnabled) {
+    // Galaxy backdrop only inside the project chat; every other screen stays plain.
+    val inChat = activeProjectId != null && state.workspaceVisible &&
+        !showSkills && !showMcpServers && state.readOnlyProject == null
+    GalaxyBackground(Modifier.fillMaxSize(), enabled = state.galaxyBackgroundEnabled && inChat) {
     when {
         state.startupStage == StartupStage.CHECKING -> StartupLoadingScreen(
             state = state,

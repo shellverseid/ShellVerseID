@@ -1,0 +1,410 @@
+<resources>
+    <string name="app_name">ShellVerseID</string>
+
+    <!-- Navigation / Bottom Tabs -->
+    <string name="tab_projects">Proyek</string>
+    <string name="tab_agent">Agen</string>
+    <string name="tab_settings">Pengaturan</string>
+
+    <!-- Workspace Tabs -->
+    <string name="tab_chat">Obrolan</string>
+    <string name="tab_files">File</string>
+    <string name="tab_terminal">Terminal</string>
+    <string name="tab_changes">Perubahan</string>
+    <string name="tab_preview">Pratinjau</string>
+
+    <!-- Common Actions -->
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_remove">Hapus</string>
+    <string name="action_add">Tambah</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_next">Berikutnya</string>
+    <string name="action_continue">Lanjut</string>
+    <string name="action_retry">Coba lagi</string>
+    <string name="action_clear">Bersihkan</string>
+    <string name="action_refresh">Muat ulang</string>
+    <string name="action_test">Tes</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_subtitle">Preferensi &amp; Konfigurasi</string>
+    <string name="settings_appearance">Tampilan</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="settings_tools">Alat developer</string>
+    <string name="settings_runtime">Runtime Linux</string>
+    <string name="settings_privacy">Kebijakan privasi</string>
+    <string name="settings_privacy_desc">Cara data lokal dan permintaan ke provider AI ditangani</string>
+    <string name="settings_app_desc">Workspace coding AI lokal</string>
+
+    <!-- Theme Modes -->
+    <string name="theme_dark">Gelap</string>
+    <string name="settings_galaxy_background">Background galaxy</string>
+    <string name="settings_galaxy_background_desc">Nebula dan bintang redup di semua layar. Mati jadi background polos.</string>
+    <string name="galaxy_shortcut_label">Galaxy</string>
+    <string name="galaxy_shortcut_state_on">ON</string>
+    <string name="galaxy_shortcut_state_off">OFF</string>
+    <string name="galaxy_shortcut_on_desc">Background galaxy menyala. Ketuk untuk mematikan.</string>
+    <string name="galaxy_shortcut_off_desc">Background galaxy mati. Ketuk untuk menyalakan.</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_dark_subtitle">Tema gelap</string>
+    <string name="theme_light_subtitle">Tema terang</string>
+    <string name="theme_system_subtitle">Ikuti sistem</string>
+
+    <!-- Language Selector -->
+    <string name="language_choose_title">Pilih Bahasa</string>
+    <string name="language_welcome_title">Pilih bahasamu</string>
+    <string name="language_welcome_subtitle">Pilih bahasa yang kamu inginkan. Kamu bisa mengubahnya kapan saja di Pengaturan.</string>
+    <string name="language_system_default">Default sistem</string>
+
+    <!-- Developer Tools -->
+    <string name="tools_subtitle">Alat inti + %1$d toolchain opsional</string>
+    <string name="tools_included">Termasuk</string>
+    <string name="tools_installing">Menginstal…</string>
+    <string name="tools_removing">Menghapus…</string>
+    <string name="tools_remove_dialog_title">Hapus %1$s?</string>
+    <string name="tools_remove_dialog_desc">Ini akan menghapus toolchain beserta cache runtime-nya untuk mengosongkan penyimpanan. Proyek dan file sumbermu tidak akan dihapus.</string>
+
+    <!-- Linux Runtime -->
+    <string name="runtime_architecture">Arsitektur</string>
+    <string name="runtime_environment">Environment</string>
+    <string name="runtime_active_agent">Agen aktif</string>
+    <string name="runtime_installed_agents">Agen terinstal</string>
+    <string name="runtime_clear_history">Bersihkan riwayat terminal</string>
+    <string name="runtime_history_cleared">Riwayat terminal dibersihkan</string>
+    <string name="runtime_advanced_reliability">Keandalan runtime lanjutan</string>
+
+    <!-- Provider & Connection -->
+    <string name="provider_active_connection">Koneksi aktif</string>
+    <string name="provider_label">Provider</string>
+    <string name="provider_base_url">Base URL</string>
+    <string name="provider_model_id">ID Model</string>
+    <string name="provider_api_keys">API key</string>
+    <string name="provider_add_key">Tambah key</string>
+    <string name="provider_key_name">Nama key</string>
+    <string name="provider_api_key">API key</string>
+    <string name="provider_testing">Menguji…</string>
+
+    <!-- Projects -->
+    <string name="projects_title">Proyek</string>
+    <string name="projects_new">Proyek baru</string>
+    <string name="projects_quick_chat">Obrolan cepat</string>
+    <string name="projects_clone">Clone repository</string>
+    <string name="projects_search">Cari proyek</string>
+
+    <!-- Chat / Workspace -->
+    <string name="chat_placeholder">Tanyakan apa saja atau jelaskan tugasmu…</string>
+    <string name="chat_send">Kirim</string>
+    <string name="chat_stop">Berhenti</string>
+    <string name="chat_keep_changes">Simpan perubahan</string>
+    <string name="chat_undo_changes">Batalkan perubahan</string>
+    <string name="chat_review_changes">Tinjau perubahan</string>
+    <string name="chat_no_changes">Tidak ada perubahan</string>
+    <string name="chat_export_project">Ekspor proyek</string>
+
+    <!-- Agent -->
+    <string name="agent_title">Agen</string>
+    <string name="agent_choose">Pilih agen coding</string>
+    <string name="agent_google_signin">Masuk dengan Google</string>
+
+    <!-- Background & Runtime Onboarding -->
+    <string name="bg_setup_title">Siapkan agar setup berjalan lancar</string>
+    <string name="bg_setup_subtitle">Waktu setup tergantung toolchain yang kamu pilih berikutnya. Kamu boleh meninggalkan ShellVerseID berjalan di latar belakang selama proses berlangsung.</string>
+    <string name="bg_step_notifications">Notifikasi</string>
+    <string name="bg_step_background">Latar belakang</string>
+    <string name="bg_step_task_protection">Perlindungan tugas</string>
+    <string name="bg_status_required">Wajib</string>
+    <string name="bg_status_next">Berikutnya</string>
+    <string name="bg_status_granted">Diizinkan</string>
+    <string name="bg_step_indicator">LANGKAH %1$d DARI %2$d</string>
+    <string name="bg_notifications_title">Notifikasi tugas</string>
+    <string name="bg_notifications_desc">Lihat progres secara langsung dan terima pemberitahuan saat Claude selesai atau membutuhkan perhatianmu.</string>
+    <string name="bg_notifications_privacy">Hanya notifikasi progres, penyelesaian, dan error tugas yang dikirim.</string>
+    <string name="bg_notifications_allow">Izinkan notifikasi</string>
+    <string name="bg_notifications_settings">Buka pengaturan notifikasi</string>
+    <string name="bg_notifications_skip">Lanjut tanpa notifikasi</string>
+    <string name="bg_reliability_title">Keandalan latar belakang</string>
+    <string name="bg_reliability_desc">Izinkan ShellVerseID melanjutkan tugas saat kamu mengunci ponsel atau beralih ke aplikasi lain.</string>
+    <string name="bg_reliability_privacy">Kamu tetap memegang kendali dan bisa menghentikan setiap tugas dari notifikasinya.</string>
+    <string name="bg_reliability_settings">Buka pengaturan baterai</string>
+    <string name="bg_reliability_skip">Lanjut tanpa pengecualian baterai</string>
+    <string name="bg_protection_title">Perlindungan tugas</string>
+    <string name="bg_protection_desc">Jaga CPU tetap aktif hanya saat tugas coding yang terlihat sedang berjalan, lalu lepaskan secara otomatis.</string>
+    <string name="bg_protection_privacy">Layar tetap mati. Perlindungan dibatasi hingga 90 menit dan berhenti bersama tugas.</string>
+    <string name="bg_protection_enable">Aktifkan dan selesai</string>
+    <string name="bg_setup_footer">Kamu bisa mengubah pengaturan ini nanti. Android mungkin tetap menghentikan pekerjaan yang sangat berat saat memori perangkat hampir habis.</string>
+
+    <string name="runtime_setup_device_check_badge">PEMERIKSAAN PERANGKAT</string>
+    <string name="runtime_setup_device_ready_title">Siap membangun di ponsel ini</string>
+    <string name="runtime_setup_device_ready_desc">Ponselmu memenuhi persyaratan. Pilih alat coding-mu berikutnya dan ShellVerseID akan menangani setup-nya.</string>
+    <string name="runtime_setup_sys_compat">Kompatibilitas sistem</string>
+    <string name="runtime_setup_device_ready">Perangkatmu siap</string>
+    <string name="runtime_setup_device_unsupported">Perangkat ini tidak didukung</string>
+    <string name="runtime_setup_status_ready">Siap</string>
+    <string name="runtime_setup_status_unsupported">Tidak didukung</string>
+    <string name="runtime_setup_memory_ram">Memori (RAM)</string>
+    <string name="runtime_setup_ram_usable">%1$s GB dapat digunakan</string>
+    <string name="runtime_setup_processor">Prosesor</string>
+    <string name="runtime_setup_download_req">Unduhan yang diperlukan</string>
+    <string name="runtime_setup_download_range">149–774 MB</string>
+    <string name="runtime_setup_download_based_on_tools">Berdasarkan alat yang kamu pilih</string>
+    <string name="runtime_setup_continue_to_tools">Lanjut ke setup alat</string>
+    <string name="runtime_setup_device_not_supported">Perangkat tidak didukung</string>
+    <string name="runtime_setup_change_tools_later">Kamu bisa mengubah alat nanti</string>
+    <string name="runtime_setup_toolchain_badge">SETUP TOOLCHAIN</string>
+    <string name="runtime_setup_choose_tools_title">Pilih alatmu</string>
+    <string name="runtime_setup_choose_tools_desc">Mulai dari yang ringan. Kamu bisa menginstal toolchain lain nanti dari Pengaturan.</string>
+    <string name="runtime_setup_core_runtime">Runtime inti · 68.8 MB</string>
+    <string name="runtime_setup_core_runtime_download">Runtime inti · unduhan 68.8 MB</string>
+    <string name="runtime_setup_coding_agent_badge">AGEN CODING</string>
+    <string name="runtime_setup_coding_agent_note">Hanya agen opsional yang dipilih yang diunduh. Kamu bisa menginstal atau mengganti agen nanti dari Pengaturan.</string>
+    <string name="runtime_setup_optional_toolchains_badge">TOOLCHAIN OPSIONAL</string>
+    <string name="runtime_setup_install_btn">Instal ShellVerseID</string>
+
+    <!-- Setup and Runtime Installation Screens -->
+    <string name="setup_mobile_harness">Siapkan ShellVerseID</string>
+    <string name="setup_local_badge">Setup lokal</string>
+    <string name="setup_build_workspace">Bangun workspace-mu</string>
+    <string name="setup_installation_progress">Progres instalasi</string>
+    <string name="setup_estimated_time">Perkiraan %1$s</string>
+    <string name="setup_time_minutes">%1$d–%2$d menit</string>
+    <string name="setup_live_terminal">Terminal setup langsung</string>
+    <string name="setup_background_note">Kamu bisa meninggalkan ShellVerseID di latar belakang dan memantau setup dari notifikasi.</string>
+    <string name="startup_msg_setting_up">Menyiapkan workspace-mu</string>
+    <string name="startup_msg_preparing_tools">Menyiapkan alat coding-mu</string>
+    <string name="startup_msg_almost_ready">Hampir siap</string>
+    <string name="workspace_launch_badge">WORKSPACE MOBILE PRIVAT</string>
+    <string name="workspace_launch_title">Menyiapkan semuanya</string>
+    <string name="workspace_launch_desc">Memulihkan proyekmu dan menyambungkan kembali agen coding lokalmu.</string>
+    <string name="workspace_launch_footer">Berjalan lokal di perangkat ini · File proyekmu tetap privat</string>
+
+    <!-- Runtime Installer Dynamic Progress Messages -->
+    <string name="runtime_msg_downloading_bundle">Mengunduh bundle %1$s</string>
+    <string name="runtime_msg_loading_bundle">Memuat bundle %1$s</string>
+    <string name="runtime_msg_preparing_runtime">Menyiapkan runtime pengembangan privat</string>
+    <string name="runtime_msg_verifying_unpacking">Memverifikasi dan membuka runtime %1$s</string>
+    <string name="runtime_msg_tools_installed">Alat %1$s terinstal</string>
+    <string name="runtime_msg_checking_files">Memeriksa file runtime privat</string>
+    <string name="runtime_msg_preparing_bridge">Menyiapkan bridge runtime Android</string>
+    <string name="runtime_msg_runtime_ready">Runtime privat siap</string>
+    <string name="runtime_msg_setup_complete">Setup selesai</string>
+    <string name="runtime_msg_resuming_setup">Melanjutkan setup ShellVerseID</string>
+    <string name="runtime_msg_downloading_generic">Mengunduh %1$s</string>
+    <string name="runtime_msg_installing_generic">Menginstal %1$s</string>
+    <!-- Provider onboarding -->
+    <string name="theme_toggle">Ganti tema</string>
+    <string name="provider_setup_settings_title">Provider AI &amp; Pengaturan</string>
+    <string name="provider_device_title">Ponselmu adalah workspace-nya</string>
+    <string name="provider_device_desc">ShellVerseID memeriksa kompatibilitas sebelum mengunduh runtime Linux privat.</string>
+    <string name="provider_memory">Memori</string>
+    <string name="provider_memory_mode">%1$s GB dapat digunakan · %2$s</string>
+    <string name="provider_full_mode">Mode penuh</string>
+    <string name="provider_lite_mode">Mode lite</string>
+    <string name="provider_unknown">Tidak diketahui</string>
+    <string name="provider_android_version">Android %1$s</string>
+    <string name="provider_security_warning">Hanya buka proyek yang kamu percaya. Environment Linux lokal adalah lapisan kompatibilitas, bukan sandbox keamanan yang diperkuat.</string>
+    <string name="provider_step_of">LANGKAH %1$d DARI %2$d</string>
+    <string name="provider_secure_setup">Setup aman</string>
+    <string name="provider_connect_ai">Hubungkan AI-mu</string>
+    <string name="provider_connect_ai_desc">Pilih cara ShellVerseID mengakses model coding-mu.</string>
+    <string name="provider_keys_secure">API key dienkripsi di penyimpanan aman Android.</string>
+    <string name="provider_continue">Lanjut</string>
+    <string name="provider_use_another_agent">Gunakan agen coding lain</string>
+    <string name="provider_skip_setup_later">Lewati, atur nanti di Pengaturan</string>
+    <string name="provider_beta">Beta</string>
+    <string name="provider_title_claude">Langganan Claude</string>
+    <string name="provider_title_anthropic">API Anthropic</string>
+    <string name="provider_title_openrouter">OpenRouter</string>
+    <string name="provider_title_deepseek">DeepSeek</string>
+    <string name="provider_title_kimi">Kimi</string>
+    <string name="provider_title_opencode">OpenCode Zen</string>
+    <string name="provider_title_opencode_go">OpenCode Go</string>
+    <string name="provider_title_nvidia">NVIDIA NIM</string>
+    <string name="provider_title_custom">API Kustom</string>
+    <string name="provider_subtitle_claude">Pro, Max, Team, atau Enterprise</string>
+    <string name="provider_subtitle_anthropic">Penggunaan ditagih melalui Console</string>
+    <string name="provider_subtitle_openrouter">Model gratis (:free), reset harian</string>
+    <string name="provider_subtitle_deepseek">Gunakan API key DeepSeek-mu</string>
+    <string name="provider_subtitle_anthropic_compatible">Endpoint kompatibel Anthropic</string>
+    <string name="provider_subtitle_opencode">Model melalui gateway OpenCode Zen</string>
+    <string name="provider_subtitle_opencode_go">Model melalui langganan OpenCode Go</string>
+    <string name="provider_subtitle_nvidia">Endpoint gratis, termasuk GLM-5.3 Flash</string>
+    <string name="provider_gateway_protocol">Protokol gateway</string>
+    <string name="provider_gateway_protocol_help">Pilih protokol yang digunakan gateway-mu; DeepSeek Harness akan mengarahkannya secara langsung.</string>
+    <string name="provider_models_found">Ditemukan %1$d model yang tersedia.</string>
+    <string name="provider_available_models">Model yang tersedia</string>
+    <string name="provider_models_count">%1$d dari %2$d model</string>
+    <string name="provider_refresh_models">Muat ulang model</string>
+    <string name="provider_search_models">Cari nama atau ID model</string>
+    <string name="provider_no_matching_models">Tidak ada model yang cocok</string>
+    <string name="provider_free"> GRATIS</string>
+    <string name="provider_encrypted_locally">Dienkripsi secara lokal</string>
+    <string name="provider_endpoint_deepseek">DeepSeek Harness akan terhubung melalui endpoint API ini.</string>
+    <string name="provider_endpoint_translate">ShellVerseID akan menerjemahkan permintaan OpenCode untuk provider ini.</string>
+    <string name="provider_endpoint_claude">OpenCode akan terhubung melalui endpoint API ini.</string>
+    <string name="provider_fixed_by">Ditetapkan oleh %1$s</string>
+    <string name="provider_saved_key_placeholder">Tersimpan aman — kosongkan untuk mempertahankannya</string>
+    <string name="provider_enter_key">Masukkan API key-mu</string>
+    <string name="provider_saved_key_ready">Key tersimpan siap digunakan</string>
+    <string name="provider_model_name">Nama model</string>
+    <string name="provider_model_help">Pilih model yang tersedia atau masukkan ID model yang tepat.</string>
+    <string name="provider_find_models">Cari model yang tersedia</string>
+    <string name="provider_available_models_count">Model yang tersedia (%1$d)</string>
+    <string name="provider_checking_settings">Memeriksa API key, model, dan pengaturan OpenCode…</string>
+    <string name="provider_checking">Memeriksa</string>
+    <string name="provider_claude_connect_desc">Hubungkan langganan Claude Pro, Max, Team, atau Enterprise ke Claude Code.</string>
+    <string name="provider_claude_step_one">1. Di komputer yang sudah terinstal Claude Code, jalankan:</string>
+    <string name="provider_claude_step_two">2. Masuk ke Claude dan tempel token yang dihasilkan di sini.</string>
+    <string name="provider_claude_token">Token setup Claude</string>
+    <string name="provider_paste_token">Tempel token</string>
+    <string name="provider_saved_token_ready">Token langganan tersimpan siap digunakan</string>
+    <string name="provider_toggle_token_visibility">Tampilkan/sembunyikan token</string>
+    <string name="provider_save_continue">Simpan dan lanjut</string>
+    <string name="agent_choose_title">Pilih agen coding</string>
+    <string name="agent_choose_desc">Ganti jika layanan saat ini tidak tersedia. Login dan kredensialmu yang sudah ada tetap tersimpan.</string>
+    <string name="agent_recommended">Direkomendasikan</string>
+    <string name="agent_title_claude">Claude Code</string>
+    <string name="agent_title_deepseek">DeepSeek Harness</string>
+    <string name="agent_title_antigravity">Antigravity CLI</string>
+    <string name="agent_subtitle_claude">Agen coding Anthropic · dukungan provider luas</string>
+    <string name="agent_subtitle_deepseek">Agen coding resmi DeepSeek · provider API key</string>
+    <string name="agent_subtitle_antigravity">Agen coding resmi Google · akun Google</string>
+    <string name="agent_title_local_gguf">Import GGUF</string>
+    <string name="agent_subtitle_local_gguf">Chat lokal offline · impor model GGUF, tanpa tool</string>
+    <string name="projects_hero_title">Membangun dari ponselmu</string><string name="projects_hero_desc">Ngobrol, tinjau perubahan, dan pratinjau proyekmu.</string><string name="projects_quick_project">Proyek cepat</string><string name="projects_new_project">Proyek baru</string><string name="projects_bring_existing">Bawa proyek yang sudah ada</string><string name="projects_import_expanded">Impor file atau clone riwayat Git lengkap</string><string name="projects_import_sources">File ZIP, repository Git, atau GitHub</string><string name="projects_your_projects">Proyekmu</string><string name="projects_empty_title">Belum ada proyek</string><string name="projects_empty_desc">Buat proyek bernama atau mulai langsung dengan Proyek Cepat.</string><string name="projects_terminal">Terminal</string>
+    <string name="agent_screen_title">Agen AI</string><string name="agent_status_testing">Menguji…</string><string name="agent_status_attention">Perhatian</string><string name="agent_status_online">Online</string><string name="agent_status_not_tested">Belum diuji</string><string name="agent_provider_title">Provider AI</string><string name="agent_custom_api_settings">Pengaturan API kustom</string><string name="agent_endpoint_protocol">Endpoint &amp; protokol</string><string name="agent_model_access">Model &amp; akses</string><string name="agent_discovering">Mencari…</string><string name="agent_discover_models">Temukan model</string><string name="agent_models_count">%1$d model</string><string name="agent_ai_model">Model AI</string><string name="agent_select_model">Pilih atau ketik ID model</string><string name="agent_subscription_token">Token langganan</string><string name="agent_credentials">Kredensial</string><string name="agent_test_connection">Tes koneksi</string><string name="agent_runtime_updates">Pembaruan runtime</string><string name="agent_updates_current">Agen terinstal tetap terbaru</string><string name="agent_check_updates">Periksa pembaruan</string><string name="agent_security_footer">API key dienkripsi di penyimpanan aman Android · Terminal dapat diakses dari proyek mana pun</string><string name="agent_approval_footer">Persetujuan alat otomatis · Berjalan di dalam workspace Linux privat</string>
+    <string name="projects_importing">Mengimpor…</string><string name="projects_zip_file">File ZIP</string><string name="projects_cloning">Meng-clone…</string><string name="projects_git_url">URL Git</string><string name="projects_github_account">GitHub · @%1$s</string><string name="projects_connect_github">Hubungkan GitHub</string><string name="projects_browse_repositories">Jelajahi repository publik dan privat</string><string name="projects_sign_in_repositories">Masuk untuk mengakses repository-mu</string>
+    <string name="agent_not_installed">%1$s belum terinstal</string><string name="agent_install_description">Instal paket agen %1$s-nya untuk menggunakannya dengan proyekmu yang sudah ada.</string><string name="agent_install_action">Instal %1$s</string>
+    <string name="agent_installing_binary">Menginstal binary agen…</string><string name="chat_welcome">Hai! Beri tahu aku apa yang ingin kamu buat atau ubah.</string><string name="chat_message_agent">Kirim pesan ke %1$s…</string><string name="workspace_files">File</string><string name="workspace_no_files">Belum ada file</string><string name="workspace_no_files_description">Minta agen coding-mu membuat sesuatu di proyek ini.</string><string name="workspace_project_terminal">Terminal Proyek</string><string name="workspace_terminal_ready">Terminal ShellVerseID siap.\nKetik perintah bash di bawah atau ketuk chip perintah cepat di atas.</string><string name="workspace_preview_url">URL Pratinjau</string><string name="workspace_preview_not_running">Pratinjau tidak berjalan</string><string name="workspace_preview_not_running_description">Masukkan URL localhost di atas, atau jalankan server web lokal di Terminal proyek.</string>
+    <string name="agent_connection_verified">Koneksi %1$s terverifikasi.</string><string name="agent_status_verified">Terverifikasi</string>
+    <string name="chat_attach_files">Lampirkan file</string><string name="chat_take_photo">Ambil foto</string><string name="chat_choose_files">Pilih file</string><string name="chat_camera_unavailable">Tidak ada aplikasi kamera yang tersedia</string>
+    <string name="export_busy">Hentikan tugas, perintah terminal, build, atau penyimpanan file yang sedang berjalan sebelum mengekspor.</string>
+    <string name="export_success">%1$s diekspor</string>
+    <string name="export_failed">Ekspor gagal: %1$s</string>
+    <string name="unknown_error">Error tidak diketahui</string>
+    <string name="file_saved">File tersimpan</string>
+    <string name="file_save_failed">File tidak dapat disimpan</string>
+    <string name="select_files">Pilih file</string>
+    <string name="select_all">Pilih semua</string>
+    <string name="collapse_all">Ciutkan semua</string>
+    <string name="export_project_zip">Ekspor proyek sebagai ZIP</string>
+    <string name="collapse_folder">Ciutkan folder</string>
+    <string name="expand_folder">Luaskan folder</string>
+    <string name="creating_zip">Membuat ZIP…</string>
+    <string name="download_zip">Unduh ZIP</string>
+    <string name="unsaved_changes">Perubahan belum tersimpan</string>
+    <string name="unsaved_changes_description">Simpan perubahanmu sebelum meninggalkan file ini?</string>
+    <string name="save">Simpan</string>
+    <string name="discard">Buang</string>
+    <string name="keep_editing">Lanjut mengedit</string>
+    <string name="file_changed_title">File berubah</string>
+    <string name="file_changed_description">File ini berubah di luar editor. Muat ulang agar tidak menimpa perubahan yang lebih baru.</string>
+    <string name="reload">Muat ulang</string>
+    <string name="cancel">Batal</string>
+    <string name="close_file">Tutup file</string>
+    <string name="save_file">Simpan file</string>
+    <string name="copy_file_contents">Salin isi file</string>
+    <string name="edit_file">Edit file</string>
+    <string name="no_content">Tidak ada isi</string>
+    <string name="file_could_not_read">File tidak dapat dibaca.</string>
+    <string name="file_binary_description">File biner tidak dapat ditampilkan atau diedit.</string>
+    <string name="file_invalid_utf8_description">Hanya file teks UTF-8 yang valid yang dapat diedit.</string>
+    <string name="file_unsafe_description">Path yang dilindungi atau tidak aman ini tidak dapat dibuka.</string>
+    <string name="file_too_large_description">File yang lebih besar dari 512 KB ditampilkan sebagai pratinjau dan tetap hanya-baca.</string>
+    <string name="undo">Urungkan</string>
+    <string name="redo">Ulangi</string>
+    <string name="find_in_file">Cari di file</string>
+    <string name="find">Cari</string>
+    <string name="previous_match">Hasil sebelumnya</string>
+    <string name="next_match">Hasil berikutnya</string>
+    <string name="unsaved">Belum tersimpan</string>
+    <string name="saved">Tersimpan</string>
+    <string name="android_dashboard">Dashboard Android</string>
+    <string name="android_build_tab">Build</string><string name="android_logcat_tab">Logcat</string><string name="android_health_tab">Kesehatan</string>
+    <string name="android_ready">Siap untuk pengembangan Android</string><string name="close">Tutup</string><string name="refresh">Muat ulang</string><string name="more_options">Opsi lainnya</string>
+    <string name="force_rebuild">Paksa build ulang</string><string name="clean_project">Bersihkan proyek</string><string name="build_progress">Progres build</string>
+    <string name="android_stage_idle">Siap</string><string name="android_stage_preparing">Menyiapkan</string><string name="android_stage_resolving">Menyelesaikan dependensi</string><string name="android_stage_compiling">Mengompilasi</string><string name="android_stage_resources">Resource</string><string name="android_stage_packaging">Mengemas</string><string name="android_stage_finding_apk">Mencari APK</string><string name="android_stage_installing">Menginstal</string><string name="android_stage_launching">Meluncurkan</string><string name="android_stage_complete">Selesai</string><string name="android_stage_failed">Gagal</string><string name="android_stage_cancelling">Membatalkan</string><string name="android_stage_cancelled">Dibatalkan</string>
+    <string name="android_tools_required">Alat pengembangan Android diperlukan sebelum membangun.</string><string name="install_android_tools">Instal alat Android</string>
+    <string name="build">Build</string><string name="install">Instal</string><string name="run">Jalankan</string><string name="build_and_run">Build &amp; jalankan</string><string name="cancel_operation">Batalkan operasi</string>
+    <string name="build_issues">Masalah build</string><string name="unknown_package">Paket tidak diketahui</string><string name="installed">Terinstal</string><string name="not_installed">Belum terinstal</string><string name="stale_apk_warning">File sumber berubah setelah APK ini dibangun. Kamu tetap bisa menggunakannya, atau bangun APK terbaru.</string>
+    <string name="apk_version_info">Versi %1$s (%2$s) · min SDK %3$s · target SDK %4$s</string><string name="share">Bagikan</string><string name="save_copy">Simpan salinan</string><string name="copy_path">Salin path</string><string name="app_info">Info aplikasi</string><string name="uninstall">Copot instalasi</string>
+    <string name="show_build_details">Tampilkan detail build</string><string name="hide_build_details">Sembunyikan detail build</string><string name="copy_log">Salin log</string>
+    <string name="logcat_access_required">Akses Logcat diperlukan</string><string name="logcat_access_description">Berikan izin log pengembangan sekali saja dengan ADB, lalu muat ulang layar ini.</string><string name="copy_command">Salin perintah</string><string name="search_logs">Cari log</string><string name="pause">Jeda</string><string name="resume">Lanjutkan</string><string name="clear">Bersihkan</string>
+    <string name="project_health">Kesehatan proyek</string><string name="fix">Perbaiki</string>
+    <string name="android_screen_title">Android</string>
+    <string name="android_ready_to_build">Siap di-build</string>
+    <string name="android_ready_to_rebuild">Siap di-build ulang</string>
+    <string name="android_ready_to_run">Siap dijalankan</string>
+    <string name="android_ready_to_install">Siap diinstal</string>
+    <string name="android_build_failed_title">Build gagal</string>
+    <string name="android_no_apk_description">Buat APK debug untuk menjalankan proyek ini.</string>
+    <string name="android_source_changed_short">Sumber berubah sejak build terakhir.</string>
+    <string name="android_build_current_installed">Build sudah terbaru · Terinstal di perangkat ini</string>
+    <string name="android_build_current_not_installed">Build sudah terbaru · Siap diinstal</string>
+    <string name="run_app">Jalankan aplikasi</string>
+    <string name="android_build_again">Build lagi</string>
+    <string name="android_build_output">Output build</string>
+    <string name="android_view">Lihat</string>
+    <string name="android_completed_in">Selesai dalam %1$s</string>
+    <string name="android_build_in_progress">Berjalan selama %1$s</string>
+    <string name="android_no_build_yet">Belum ada build</string>
+    <string name="android_no_build_output">Belum ada output build.</string>
+    <string name="android_checking_health">Memeriksa proyek…</string>
+    <string name="android_health_needs_attention">%1$d pemeriksaan perlu perhatian</string>
+    <string name="android_health_not_checked">Ketuk untuk memeriksa proyek</string>
+    <string name="android_health_checks_passed">%1$d pemeriksaan lolos</string>
+    <string name="project_type">Jenis proyek</string>
+    <string name="project_type_general">Umum</string>
+    <string name="project_type_general_desc">Proyek coding apa pun</string>
+    <string name="project_type_compose">Compose</string>
+    <string name="project_type_compose_desc">UI Android modern</string>
+    <string name="project_type_xml">XML</string>
+    <string name="project_type_xml_desc">UI Android klasik</string>
+    <string name="android_estimated_remaining">Sekitar %1$s lagi</string>
+    <string name="android_finishing_build">Menyelesaikan build…</string>
+    <string name="android_estimating_build">Mempelajari waktu build…</string>
+    <string name="android_usually_takes">Biasanya sekitar %1$s</string>
+    <string name="diagnostics_title">Diagnostik developer</string>
+    <string name="diagnostics_subtitle">Performa, proses, dan penyimpanan runtime</string>
+    <string name="diagnostics_refresh">Muat ulang diagnostik</string>
+    <string name="diagnostics_memory">Memori</string>
+    <string name="diagnostics_app_memory">Memori aplikasi</string>
+    <string name="diagnostics_java_heap">Heap Java</string>
+    <string name="diagnostics_processes">Proses aktif</string>
+    <string name="diagnostics_no_processes">Tidak ada proses pengembangan yang berjalan</string>
+    <string name="diagnostics_stop_inactive">Hentikan proses tidak aktif</string>
+    <string name="diagnostics_buffers">Buffer dalam aplikasi</string>
+    <string name="diagnostics_messages">Pesan obrolan</string>
+    <string name="diagnostics_live_activity">Baris aktivitas langsung</string>
+    <string name="diagnostics_terminal_buffer">Teks terminal</string>
+    <string name="diagnostics_build_log">Log build</string>
+    <string name="diagnostics_logcat_lines">Baris log</string>
+    <string name="diagnostics_file_entries">Entri file yang dimuat</string>
+    <string name="diagnostics_runtime_cache">Cache output runtime</string>
+    <string name="diagnostics_cached_output">Output ter-cache</string>
+    <string name="diagnostics_clear_cache">Bersihkan output sekali pakai</string>
+    <string name="diagnostics_cache_disabled">Tersedia setelah pekerjaan aktif selesai.</string>
+    <string name="diagnostics_recent_exit">Masalah aplikasi terbaru</string>
+    <string name="diagnostics_no_recent_exit">Tidak ada crash atau ANR terbaru yang tercatat</string>
+    <string name="diagnostics_inactive_stopped">Proses tidak aktif dihentikan</string>
+    <string name="diagnostics_cache_busy">Tunggu pekerjaan aktif selesai sebelum membersihkan output</string>
+    <string name="diagnostics_cache_cleared">Output runtime sekali pakai dibersihkan</string>
+    <string name="agent_title_opencode">OpenCode</string>
+    <string name="agent_subtitle_opencode">Agen coding open-source · dukungan provider luas</string>
+    <string name="provider_title_gemini">Google Gemini</string>
+    <string name="provider_title_inferway">Inferway</string>
+    <string name="provider_subtitle_gemini">Kuota gratis harian, Flash-Lite</string>
+    <string name="provider_subtitle_inferway">Model uncensored gratis</string>
+    <string name="provider_subtitle_custom">Endpoint sendiri, protokol apa pun</string>
+    <string name="provider_title_groq">Groq</string>
+    <string name="provider_subtitle_groq">Gratis dan sangat cepat, limit kecil</string>
+    <string name="provider_title_kilo">Kilo Gateway</string>
+    <string name="provider_subtitle_kilo">Model gratis, 200 request/jam</string>
+    <string name="provider_title_zai">Z.ai</string>
+    <string name="provider_subtitle_zai">Model GLM Flash gratis</string>
+</resources>

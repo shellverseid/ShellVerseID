@@ -32,7 +32,7 @@ fun galaxyBarColor(): Color =
     else MaterialTheme.colorScheme.surface
 
 /**
- * Dim galaxy backdrop for every screen: pink/cyan nebula glows plus a fixed field
+ * Dim galaxy backdrop for the chat screen: pink/cyan nebula glows plus a fixed field
  * of small stars, drawn on Canvas so it costs no APK size. Alphas stay low
  * enough that message text keeps its contrast.
  */
