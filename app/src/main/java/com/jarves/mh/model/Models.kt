@@ -195,8 +195,6 @@ val FREE_PROVIDERS: List<ProviderKind> = listOf(
     ProviderKind.ZAI,
     ProviderKind.INFERWAY,
     ProviderKind.GROQ,
-    ProviderKind.KILO,
-    ProviderKind.ZAI,
     ProviderKind.CUSTOM,
 )
 
