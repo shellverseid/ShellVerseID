@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 /** Horizontal muted gradient: dusty rose -> soft purple -> soft cyan. */
 val ShellGradientBrush: Brush = Brush.horizontalGradient(
-    colors = listOf(Color(0xFFA85D84), Color(0xFF7A6AA0), Color(0xFF5F8A9A)),
+    colors = listOf(Color(0xFFC05C8E), Color(0xFF8B6FC7), Color(0xFF4FA8BC)),
 )
 
 /** Soft light text that stays readable across the muted gradient. */
