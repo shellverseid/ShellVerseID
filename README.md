@@ -18,7 +18,7 @@
 
 ShellVerse adalah aplikasi Android yang menyediakan lingkungan pengembangan lengkap di perangkat seluler. Aplikasi ini menjalankan distribusi Linux (Ubuntu) melalui PRoot, dilengkapi terminal interaktif, editor berkas, dan beberapa AI agent untuk membantu penulisan, peninjauan, dan eksekusi kode secara langsung dari perangkat.
 
-Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
+Dikembangkan dan dikelola oleh [@shellVerseID](https://github.com/shellverseid).
 
 ## Fitur
 
