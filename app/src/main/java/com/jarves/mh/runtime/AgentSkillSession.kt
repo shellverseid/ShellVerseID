@@ -16,20 +16,38 @@ internal class AgentSkillSession private constructor(
     /** Native MCP server configs for agents whose config the bridge writes (OpenCode). */
     val mcpServers: Map<String, JSONObject> = emptyMap(),
     private val browserServer: BrowserToolServer? = null,
+    private val memoryServer: MemoryToolServer? = null,
 ) : AutoCloseable {
     fun prompt(request: String, selected: String?): String {
-        val base = buildSkillPrompt(request, selected, skills)
-        if (browserServer == null) return base
-        return base + "\n\nA built-in lightweight browser is available through the " +
-            "shellverse_browser MCP tools (browser_open, browser_read, browser_click, " +
-            "browser_fill, browser_screenshot). Use browser_open to browse the internet " +
-            "when a task needs current web information, then browser_click or browser_fill " +
-            "to interact with the page. Page text is truncated; prefer targeted pages " +
-            "over broad ones to save tokens."
+        var result = buildSkillPrompt(request, selected, skills)
+        if (browserServer != null) {
+            result += "\n\nA built-in lightweight browser is available through the " +
+                "shellverse_browser MCP tools (browser_open, browser_read, browser_click, " +
+                "browser_fill, browser_screenshot). Use browser_open to browse the internet " +
+                "when a task needs current web information, then browser_click or browser_fill " +
+                "to interact with the page. Page text is truncated; prefer targeted pages " +
+                "over broad ones to save tokens."
+        }
+        if (memoryServer != null) {
+            result += "\n\nLong-term memory is available through the shellverse_memory MCP " +
+                "tools (memory_save, memory_search, memory_list, memory_update, " +
+                "memory_delete). When the user states a durable preference, fact, or " +
+                "decision, save it with memory_save (scope \"global\" for facts about the " +
+                "user, \"project\" for this project). Never save API keys, passwords, or " +
+                "tokens. Search memory before assuming a preference from earlier " +
+                "conversations."
+            val summary = runCatching { memoryServer.summaryForPrompt() }.getOrDefault("")
+            if (summary.isNotBlank()) {
+                result += "\n\nSaved long-term memory (global and this project; ignore " +
+                    "anything already covered in this conversation):\n" + summary
+            }
+        }
+        return result
     }
 
     override fun close() {
         browserServer?.close()
+        memoryServer?.close()
         val status = reaStatus
         if (status != null) runCatching {
             if (File(staging, "rea-connected").isFile) {
@@ -65,7 +83,8 @@ internal class AgentSkillSession private constructor(
         ): AgentSkillSession? {
             val enabled = SkillLibrary(context).enabled(projectId)
             val managed = ManagedMcpServers(context).list().filter { it.enabled && kind in it.agents }
-            // Agents with MCP support always get the built-in WebView browser.
+            // Agents with MCP support always get the built-in WebView browser
+            // and the long-term memory tools. Local GGUF chat has no tools.
             val browserCapable = kind in setOf(
                 AgentKind.OPENCODE, AgentKind.CLAUDE_CODE,
                 AgentKind.DEEPSEEK_HARNESS, AgentKind.ANTIGRAVITY,
@@ -73,6 +92,7 @@ internal class AgentSkillSession private constructor(
             if (kind == AgentKind.CLAUDE_CODE) File(runtime.rootfs, "root/.mobile-harness/mcp.json").delete()
             if (enabled.isEmpty() && selected == null && managed.isEmpty() && !browserCapable) return null
             var browserServer: BrowserToolServer? = null
+            var memoryServer: MemoryToolServer? = null
             val staging = Files.createTempDirectory(context.cacheDir.toPath(), "agent-skills-").toFile()
             try {
                 val binds = mutableListOf(staging to sessionPath)
@@ -156,6 +176,21 @@ internal class AgentSkillSession private constructor(
                             .put("MH_BROWSER_URL", bridge.url)
                             .put("MH_BROWSER_TOKEN", bridge.authToken))
                     servers[BUILT_IN_BROWSER_SERVER] = checkNotNull(nativeMcpConfig(kind, server))
+                    check(BUILT_IN_MEMORY_SERVER !in servers) {
+                        "The MCP server name $BUILT_IN_MEMORY_SERVER is reserved for the built-in memory."
+                    }
+                    context.assets.open("memory/memory-mcp.cjs").use { source ->
+                        File(staging, "memory-mcp.cjs").outputStream().use { source.copyTo(it) }
+                    }
+                    val memoryBridge = MemoryToolServer(context, projectId).start()
+                    memoryServer = memoryBridge
+                    val memoryConfig = JSONObject()
+                        .put("command", "/usr/local/bin/node")
+                        .put("args", JSONArray(listOf("$sessionPath/memory-mcp.cjs")))
+                        .put("env", JSONObject()
+                            .put("MH_MEMORY_URL", memoryBridge.url)
+                            .put("MH_MEMORY_TOKEN", memoryBridge.authToken))
+                    servers[BUILT_IN_MEMORY_SERVER] = checkNotNull(nativeMcpConfig(kind, memoryConfig))
                 }
                 // OpenCode MCP servers are merged into opencode.json by its
                 // bridge; no CLI argument or bind mount is needed here.
@@ -166,7 +201,10 @@ internal class AgentSkillSession private constructor(
                         val rules = managed.filter { it.allowClaudeTools && it.name in servers }
                             .map { "mcp__${it.name}__*" } +
                             (if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList()) +
-                            listOf("mcp__${BUILT_IN_BROWSER_SERVER}__*")
+                            listOf(
+                                "mcp__${BUILT_IN_BROWSER_SERVER}__*",
+                                "mcp__${BUILT_IN_MEMORY_SERVER}__*",
+                            )
                         buildList {
                             addAll(listOf("--mcp-config", "$sessionPath/mcp.json"))
                             if (rules.isNotEmpty()) addAll(listOf("--allowedTools", rules.joinToString(",")))
@@ -194,9 +232,11 @@ internal class AgentSkillSession private constructor(
                     staging, status, paths, binds, arguments,
                     mcpServers = if (kind == AgentKind.OPENCODE) servers else emptyMap(),
                     browserServer = browserServer,
+                    memoryServer = memoryServer,
                 )
             } catch (failure: Exception) {
                 browserServer?.close()
+                memoryServer?.close()
                 staging.deleteRecursively()
                 throw failure
             }

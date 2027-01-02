@@ -157,6 +157,7 @@ fun SettingsScreen(
     onBackupOpened: () -> Unit = {},
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    onOpenMemory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -248,6 +249,16 @@ fun SettingsScreen(
                     icon = Icons.Default.Link,
                     expanded = false,
                     onClick = onOpenMcpServers,
+                    opensScreen = true,
+                ) {}
+            }
+            item {
+                SettingsAccordion(
+                    title = stringResource(R.string.memory_title),
+                    subtitle = stringResource(R.string.memory_settings_summary),
+                    icon = Icons.Default.Memory,
+                    expanded = false,
+                    onClick = onOpenMemory,
                     opensScreen = true,
                 ) {}
             }

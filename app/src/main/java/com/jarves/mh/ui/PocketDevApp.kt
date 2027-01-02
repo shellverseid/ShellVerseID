@@ -334,11 +334,12 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     val navigationState = rememberSaveableStateHolder()
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
+    var showMemory by rememberSaveable { mutableStateOf(false) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
     // Galaxy backdrop only inside the project chat; every other screen stays plain.
     val inChat = activeProjectId != null && state.workspaceVisible &&
-        !showSkills && !showMcpServers && state.readOnlyProject == null
+        !showSkills && !showMcpServers && !showMemory && state.readOnlyProject == null
     GalaxyBackground(Modifier.fillMaxSize(), enabled = state.galaxyBackgroundEnabled && inChat) {
     when {
         state.startupStage == StartupStage.CHECKING -> StartupLoadingScreen(
@@ -429,6 +430,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onContinue = viewModel::finishBackgroundSetup,
             )
         showMcpServers -> McpServersScreen(onBack = { showMcpServers = false })
+        showMemory -> MemoryScreen(projects = state.projects, onBack = { showMemory = false })
         showSkills -> SkillsScreen(
             projectId = activeProjectId,
             onBack = { showSkills = false },
@@ -523,6 +525,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 state, viewModel, projectsListState,
                 onOpenSkills = { showSkills = true },
                 onOpenMcpServers = { showMcpServers = true },
+                onOpenMemory = { showMemory = true },
             )
         }
     }
@@ -2524,6 +2527,7 @@ private fun RootScreenHost(
     projectsListState: LazyListState,
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
+    onOpenMemory: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
@@ -2634,6 +2638,7 @@ private fun RootScreenHost(
                     state = state,
                     onOpenSkills = onOpenSkills,
                     onOpenMcpServers = onOpenMcpServers,
+                    onOpenMemory = onOpenMemory,
                     showBackupDot = !state.backupFeatureSeen,
                     onBackupOpened = viewModel::markBackupFeatureSeen,
                     onSaveProvider = { profile, key ->

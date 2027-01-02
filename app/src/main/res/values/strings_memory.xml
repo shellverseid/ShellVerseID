@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_title">Agent memory</string>
+    <string name="memory_settings_summary">Long-term facts your agents remember across chats</string>
+    <string name="memory_description">Agents save durable facts, preferences, and decisions here and read them back in new conversations. Everything stays on this phone. API keys, passwords, and tokens are refused.</string>
+    <string name="memory_add">Add memory</string>
+    <string name="memory_edit">Edit memory</string>
+    <string name="memory_delete">Delete memory</string>
+    <string name="memory_delete_confirm">Delete this memory? Agents will no longer remember it.</string>
+    <string name="memory_empty">No memories yet. Agents add them as you work, or add one yourself.</string>
+    <string name="memory_search_hint">Search memories</string>
+    <string name="memory_no_results">No memories match your search.</string>
+    <string name="memory_filter_all">All</string>
+    <string name="memory_scope_global">Global</string>
+    <string name="memory_scope_project">Project</string>
+    <string name="memory_scope_label">Scope</string>
+    <string name="memory_choose_project">Choose project</string>
+    <string name="memory_text_hint">Fact, preference, or decision to remember</string>
+    <string name="memory_source_agent">Saved by agent</string>
+    <string name="memory_source_user">Added by you</string>
+    <string name="memory_credential_refused">Refused: that looks like an API key, password, or token. Credentials are never stored in agent memory.</string>
+    <string name="memory_operation_failed">Could not complete the memory operation.</string>
+    <string name="memory_unknown_project">Deleted project</string>
+</resources>

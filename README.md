@@ -47,6 +47,7 @@ Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 - Katalog skills yang dapat dipasang untuk memperluas kemampuan agent.
 - Dukungan MCP server, baik lokal maupun remote.
 - Browser ringan bawaan berbasis WebView Android yang tersedia untuk agent melalui MCP (`browser_open`, `browser_read`, `browser_click`, `browser_fill`, `browser_screenshot`), tanpa mesin browser tambahan di dalam APK.
+- Ingatan jangka panjang agent melalui MCP (`memory_save`, `memory_search`, `memory_list`, `memory_update`, `memory_delete`): fakta, preferensi, dan keputusan disimpan di penyimpanan internal perangkat, dengan cakupan global dan per proyek, dapat dilihat, diedit, dan dihapus dari Pengaturan. Kredensial ditolak dan tidak pernah disimpan.
 
 ### Lainnya
 

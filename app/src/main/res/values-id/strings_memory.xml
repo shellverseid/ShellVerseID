@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_title">Ingatan agent</string>
+    <string name="memory_settings_summary">Fakta jangka panjang yang diingat agent lintas obrolan</string>
+    <string name="memory_description">Agent menyimpan fakta, preferensi, dan keputusan penting di sini lalu membacanya lagi di obrolan baru. Semuanya tetap di HP ini. API key, password, dan token ditolak.</string>
+    <string name="memory_add">Tambah ingatan</string>
+    <string name="memory_edit">Edit ingatan</string>
+    <string name="memory_delete">Hapus ingatan</string>
+    <string name="memory_delete_confirm">Hapus ingatan ini? Agent tidak akan mengingatnya lagi.</string>
+    <string name="memory_empty">Belum ada ingatan. Agent menambahkannya sambil bekerja, atau tambah sendiri.</string>
+    <string name="memory_search_hint">Cari ingatan</string>
+    <string name="memory_no_results">Tidak ada ingatan yang cocok dengan pencarian.</string>
+    <string name="memory_filter_all">Semua</string>
+    <string name="memory_scope_global">Global</string>
+    <string name="memory_scope_project">Proyek</string>
+    <string name="memory_scope_label">Cakupan</string>
+    <string name="memory_choose_project">Pilih proyek</string>
+    <string name="memory_text_hint">Fakta, preferensi, atau keputusan yang perlu diingat</string>
+    <string name="memory_source_agent">Disimpan agent</string>
+    <string name="memory_source_user">Ditambahkan kamu</string>
+    <string name="memory_credential_refused">Ditolak: itu terlihat seperti API key, password, atau token. Kredensial tidak pernah disimpan di ingatan agent.</string>
+    <string name="memory_operation_failed">Operasi ingatan tidak dapat diselesaikan.</string>
+    <string name="memory_unknown_project">Proyek terhapus</string>
+</resources>
