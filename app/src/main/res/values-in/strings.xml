@@ -270,7 +270,16 @@
     <string name="agent_status_not_installed">Belum terinstall · tap untuk membuka pengaturan agent</string>
     <string name="agent_status_not_signed_in">Belum login · tap untuk membuka pengaturan agent</string>
     <string name="agent_status_no_model">Belum ada model · tap untuk membuka pengaturan agent</string>
-    <string name="agent_picker_chat_desc">Ganti agent untuk obrolan ini. Agent yang belum siap akan membuka pengaturan agent.</string>
+    <string name="agent_picker_chat_desc">Agent yang dipilih berlaku di semua obrolan, bukan cuma obrolan ini. Agent yang belum siap akan membuka pengaturan agent.</string>
+    <string name="model_picker_title">Pilih otak</string>
+    <string name="model_picker_desc">Model untuk %1$s. Berlaku mulai pesan berikutnya.</string>
+    <string name="model_picker_change_agent">Ganti agent</string>
+    <string name="model_picker_loading">Memuat model…</string>
+    <string name="model_picker_empty">Belum ada model yang termuat.</string>
+    <string name="model_picker_reload">Muat ulang</string>
+    <string name="model_picker_open_settings">Buka pengaturan agent</string>
+    <string name="model_picker_no_local">Belum ada model lokal yang diimpor.</string>
+    <string name="model_picker_no_results">Tidak ada model yang cocok dengan pencarianmu.</string>
     <string name="agent_title_claude">Claude Code</string>
     <string name="agent_title_deepseek">DeepSeek Harness</string>
     <string name="agent_title_antigravity">Antigravity CLI</string>

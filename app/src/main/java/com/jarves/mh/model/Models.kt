@@ -194,6 +194,44 @@ fun agentReadiness(
     else -> AgentReadiness.NOT_INSTALLED
 }
 
+/** One selectable brain/model for the active agent, shown in the chat model picker. */
+data class ModelChoice(
+    val id: String,
+    val displayName: String = id,
+    val isFree: Boolean = false,
+)
+
+/**
+ * Builds the chat model-picker list: dedupes by id, always keeps the current
+ * model selectable even when discovery did not return it, filters by the
+ * search query, and puts the active model first, then free models, then A-Z.
+ */
+fun modelChoices(
+    currentId: String,
+    discovered: List<ModelChoice>,
+    query: String = "",
+): List<ModelChoice> {
+    val current = currentId.trim()
+    val byId = LinkedHashMap<String, ModelChoice>()
+    for (choice in discovered) {
+        val id = choice.id.trim()
+        if (id.isNotEmpty() && id !in byId) {
+            byId[id] = choice.copy(id = id, displayName = choice.displayName.ifBlank { id })
+        }
+    }
+    if (current.isNotEmpty() && current !in byId) {
+        byId[current] = ModelChoice(current)
+    }
+    val q = query.trim()
+    return byId.values
+        .filter { q.isBlank() || it.id.contains(q, ignoreCase = true) || it.displayName.contains(q, ignoreCase = true) }
+        .sortedWith(
+            compareByDescending<ModelChoice> { it.id == current }
+                .thenByDescending { it.isFree }
+                .thenBy { it.displayName.lowercase(Locale.ROOT) },
+        )
+}
+
 /** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
 val AgentKind.isLocalGguf: Boolean get() = this == AgentKind.LOCAL_GGUF
 

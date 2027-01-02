@@ -249,6 +249,8 @@ import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
+import com.jarves.mh.model.ModelChoice
+import com.jarves.mh.model.modelChoices
 import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.inferredDshApiForUrl
 import com.jarves.mh.model.normalizedGatewayApi
@@ -453,6 +455,9 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onSteerFollowUp = viewModel::steerQueuedFollowUp,
                 onCycleThinkingMode = viewModel::cycleThinkingMode,
                 onSelectAgent = viewModel::selectAgent,
+                onSelectModel = viewModel::selectActiveModel,
+                onDiscoverModels = viewModel::discoverModels,
+                onRefreshAntigravityModels = viewModel::refreshAntigravityModels,
                 onOpenAgentSettings = { kind ->
                     requestedAgentKind = kind.stableId
                     requestedRootScreen = RootScreen.AGENT
@@ -1920,6 +1925,221 @@ private fun AgentSwitchSheet(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                             )
                         }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Brain/model picker for the active agent, opened from the chat chip.
+ * Provider agents reuse the same model discovery as agent settings;
+ * Antigravity uses its refreshed model list; GGUF lists imported models.
+ * Switching the agent itself stays available as a secondary action.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModelPickerSheet(
+    agentKind: AgentKind,
+    currentModelId: String,
+    provider: ProviderProfile?,
+    antigravityModels: List<String>,
+    antigravityModelsLoading: Boolean,
+    localModels: List<LocalGgufModelUi>,
+    onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
+    onRefreshAntigravityModels: () -> Unit,
+    onSelectModel: (String) -> Unit,
+    onChangeAgent: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val localizedContext = LocalContext.current
+    val agentTitle = localizedContext.getString(agentKind.titleRes())
+    val title = localizedContext.getString(R.string.model_picker_title)
+    val description = localizedContext.getString(R.string.model_picker_desc, agentTitle)
+    val changeAgentLabel = localizedContext.getString(R.string.model_picker_change_agent)
+    val searchLabel = localizedContext.getString(R.string.provider_search_models)
+    val loadingLabel = localizedContext.getString(R.string.model_picker_loading)
+    val emptyLabel = localizedContext.getString(
+        if (agentKind == AgentKind.LOCAL_GGUF) R.string.model_picker_no_local else R.string.model_picker_empty,
+    )
+    val noResultsLabel = localizedContext.getString(R.string.model_picker_no_results)
+    val reloadLabel = localizedContext.getString(R.string.model_picker_reload)
+    val openSettingsLabel = localizedContext.getString(R.string.model_picker_open_settings)
+    val freeLabel = localizedContext.getString(R.string.provider_free).trim()
+
+    val isProviderAgent = agentKind != AgentKind.ANTIGRAVITY &&
+        agentKind != AgentKind.LOCAL_GGUF && agentKind != AgentKind.HERMES
+    var query by rememberSaveable(agentKind) { mutableStateOf("") }
+    var discovered by remember(agentKind, provider?.kind, provider?.baseUrl) {
+        mutableStateOf(emptyList<ModelChoice>())
+    }
+    var discovering by remember(agentKind, provider?.kind, provider?.baseUrl) { mutableStateOf(false) }
+    var discoveryError by remember(agentKind, provider?.kind, provider?.baseUrl) {
+        mutableStateOf<String?>(null)
+    }
+    val scope = rememberCoroutineScope()
+
+    suspend fun discover() {
+        val profile = provider ?: return
+        discovering = true
+        discoveryError = null
+        when (val result = onDiscoverModels(profile, "")) {
+            is ModelDiscoveryResult.Success -> {
+                discovered = result.models.map { ModelChoice(it.id, it.displayName, it.isFree) }
+            }
+            is ModelDiscoveryResult.Failure -> discoveryError = result.message
+        }
+        discovering = false
+    }
+
+    LaunchedEffect(agentKind, provider?.kind, provider?.baseUrl) {
+        when {
+            isProviderAgent -> discover()
+            agentKind == AgentKind.ANTIGRAVITY && antigravityModels.isEmpty() ->
+                onRefreshAntigravityModels()
+        }
+    }
+
+    val source = when (agentKind) {
+        AgentKind.ANTIGRAVITY -> antigravityModels.map { ModelChoice(it, formatAntigravityModelName(it)) }
+        AgentKind.LOCAL_GGUF -> localModels.map { ModelChoice(it.id, it.displayName) }
+        else -> discovered
+    }
+    val loading = discovering || (agentKind == AgentKind.ANTIGRAVITY && antigravityModelsLoading)
+    val choices = modelChoices(currentModelId, source, query)
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onChangeAgent) { Text(changeAgentLabel) }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                description,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text(searchLabel) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            when {
+                loading && source.isEmpty() -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(loadingLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                }
+                discoveryError != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        discoveryError.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { scope.launch { discover() } }) { Text(reloadLabel) }
+                        TextButton(onClick = onOpenSettings) { Text(openSettingsLabel) }
+                    }
+                }
+                source.isEmpty() && !loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(emptyLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (agentKind != AgentKind.LOCAL_GGUF) {
+                            TextButton(
+                                onClick = {
+                                    if (isProviderAgent) scope.launch { discover() }
+                                    else onRefreshAntigravityModels()
+                                },
+                            ) { Text(reloadLabel) }
+                        }
+                        TextButton(onClick = onOpenSettings) { Text(openSettingsLabel) }
+                    }
+                }
+                choices.isEmpty() -> Text(
+                    noResultsLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+            if (choices.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(choices, key = { it.id }) { choice ->
+                        val selected = choice.id == currentModelId.trim()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectModel(choice.id)
+                                    onDismiss()
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    choice.displayName,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (choice.id != choice.displayName) {
+                                    Text(
+                                        choice.id,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (choice.isFree) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                ) {
+                                    Text(
+                                        freeLabel,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            if (selected) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
                     }
                 }
             }
@@ -4607,6 +4827,10 @@ private fun WorkspaceScreen(
     onRemoveFollowUp: (String) -> Unit,
     onCycleThinkingMode: () -> Unit = {},
     onSelectAgent: (AgentKind) -> Unit = {},
+    onSelectModel: (String) -> Unit = {},
+    onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult =
+        { _, _ -> ModelDiscoveryResult.Failure("") },
+    onRefreshAntigravityModels: () -> Unit = {},
     onOpenAgentSettings: (AgentKind) -> Unit = {},
     onApproval: (Boolean) -> Unit,
     onRefreshFiles: () -> Unit,
@@ -5030,6 +5254,19 @@ private fun WorkspaceScreen(
                     onCycleThinkingMode = onCycleThinkingMode,
                     agentOptions = agentPickerOptions(state),
                     onSelectAgent = onSelectAgent,
+                    currentModelId = when (state.agentKind) {
+                        AgentKind.ANTIGRAVITY -> state.antigravityModel
+                        AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.id.orEmpty()
+                        AgentKind.HERMES -> state.hermes.model
+                        else -> state.provider.model
+                    },
+                    provider = state.provider,
+                    antigravityModels = state.antigravityModels,
+                    antigravityModelsLoading = state.antigravityModelsLoading,
+                    localModels = state.localGguf.models,
+                    onSelectModel = onSelectModel,
+                    onDiscoverModels = onDiscoverModels,
+                    onRefreshAntigravityModels = onRefreshAntigravityModels,
                     onOpenAgentSettings = onOpenAgentSettings,
                 )
                 WorkspaceTab.FILES -> FilesTab(
@@ -6590,6 +6827,15 @@ private fun ChatTab(
     onCycleThinkingMode: () -> Unit = {},
     agentOptions: List<AgentPickerOption> = emptyList(),
     onSelectAgent: (AgentKind) -> Unit = {},
+    currentModelId: String = "",
+    provider: ProviderProfile? = null,
+    antigravityModels: List<String> = emptyList(),
+    antigravityModelsLoading: Boolean = false,
+    localModels: List<LocalGgufModelUi> = emptyList(),
+    onSelectModel: (String) -> Unit = {},
+    onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult =
+        { _, _ -> ModelDiscoveryResult.Failure("") },
+    onRefreshAntigravityModels: () -> Unit = {},
     onOpenAgentSettings: (AgentKind) -> Unit = {},
     readOnly: Boolean = false,
     readOnlyBlocked: Boolean = false,
@@ -6604,6 +6850,29 @@ private fun ChatTab(
     }
     var prompt by rememberSaveable { mutableStateOf("") }
     var showAgentPicker by rememberSaveable { mutableStateOf(false) }
+    var showModelPicker by rememberSaveable { mutableStateOf(false) }
+    if (showModelPicker) {
+        ModelPickerSheet(
+            agentKind = agentKind,
+            currentModelId = currentModelId,
+            provider = provider,
+            antigravityModels = antigravityModels,
+            antigravityModelsLoading = antigravityModelsLoading,
+            localModels = localModels,
+            onDiscoverModels = onDiscoverModels,
+            onRefreshAntigravityModels = onRefreshAntigravityModels,
+            onSelectModel = onSelectModel,
+            onChangeAgent = {
+                showModelPicker = false
+                showAgentPicker = true
+            },
+            onOpenSettings = {
+                showModelPicker = false
+                onOpenAgentSettings(agentKind)
+            },
+            onDismiss = { showModelPicker = false },
+        )
+    }
     if (showAgentPicker && agentOptions.isNotEmpty()) {
         AgentSwitchSheet(
             selected = agentKind,
@@ -6802,7 +7071,7 @@ private fun ChatTab(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                                 modifier = Modifier
                                     .weight(1f, fill = false)
-                                    .clickable(enabled = agentOptions.isNotEmpty()) { showAgentPicker = true },
+                                    .clickable { showModelPicker = true },
                             ) {
                                 Row(
                                     Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -6823,14 +7092,12 @@ private fun ChatTab(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false),
                                     )
-                                    if (agentOptions.isNotEmpty()) {
-                                        Icon(
-                                            Icons.Default.KeyboardArrowDown,
-                                            contentDescription = stringResource(R.string.agent_choose_title),
-                                            modifier = Modifier.size(14.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    Icon(
+                                        Icons.Default.KeyboardArrowDown,
+                                        contentDescription = stringResource(R.string.model_picker_title),
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }

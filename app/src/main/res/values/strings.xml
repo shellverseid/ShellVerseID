@@ -270,7 +270,16 @@
     <string name="agent_status_not_installed">Not installed yet · tap to open agent settings</string>
     <string name="agent_status_not_signed_in">Not signed in yet · tap to open agent settings</string>
     <string name="agent_status_no_model">No model imported yet · tap to open agent settings</string>
-    <string name="agent_picker_chat_desc">Switch the agent for this chat. Agents that are not ready yet open agent settings.</string>
+    <string name="agent_picker_chat_desc">The chosen agent applies everywhere, not just this chat. Agents that are not ready yet open agent settings.</string>
+    <string name="model_picker_title">Choose brain</string>
+    <string name="model_picker_desc">Model for %1$s. Applies from the next message.</string>
+    <string name="model_picker_change_agent">Change agent</string>
+    <string name="model_picker_loading">Loading models…</string>
+    <string name="model_picker_empty">No models loaded yet.</string>
+    <string name="model_picker_reload">Reload</string>
+    <string name="model_picker_open_settings">Open agent settings</string>
+    <string name="model_picker_no_local">No local model imported yet.</string>
+    <string name="model_picker_no_results">No models match your search.</string>
     <string name="agent_title_opencode">OpenCode</string>
     <string name="agent_title_claude">Claude Code</string>
     <string name="agent_title_deepseek">DeepSeek Harness</string>

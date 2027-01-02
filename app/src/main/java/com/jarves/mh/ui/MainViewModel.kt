@@ -3076,6 +3076,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateProvider(profile: ProviderProfile, secret: String) = finishOnboarding(profile, secret)
 
+    /**
+     * Switches the brain/model of the active agent from the chat chip. Applies
+     * to the next message and persists through the same preference paths the
+     * agent settings screen uses, without touching the saved API key.
+     */
+    fun selectActiveModel(modelId: String) {
+        val id = modelId.trim()
+        if (id.isBlank()) return
+        if (_state.value.isRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
+            return
+        }
+        when (_state.value.agentKind) {
+            AgentKind.ANTIGRAVITY -> setAntigravityModel(id)
+            AgentKind.LOCAL_GGUF -> selectLocalGgufModel(id)
+            AgentKind.HERMES -> Unit
+            else -> {
+                val saved = _state.value.provider.copy(model = id)
+                preferences.saveProvider(saved, _state.value.agentKind)
+                _state.update {
+                    it.copy(
+                        provider = saved,
+                        agentModels = agentModelLabels(it.agentKind, saved),
+                        apiPingStatus = ApiPingStatus.IDLE,
+                        apiPingMessage = null,
+                    )
+                }
+                autoPingApi()
+            }
+        }
+    }
+
     fun finishBackgroundSetup() {
         preferences.backgroundSetupComplete = true
         _state.update { it.copy(backgroundSetupComplete = true) }
