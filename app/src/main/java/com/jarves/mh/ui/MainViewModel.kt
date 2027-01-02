@@ -41,6 +41,7 @@ import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.RuntimeEvent
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.WorkspaceEntry
 import com.jarves.mh.model.projectSlug
@@ -470,6 +471,12 @@ data class AppUiState(
     val antigravityAuth: AntigravityAuthState = AntigravityAuthState(),
     val antigravityModel: String = "",
     val antigravityEffort: String = "high",
+    /** Thinking mode of the open chat (chip above the prompt). */
+    val thinkingMode: ThinkingMode = ThinkingMode.AUTO,
+    /** Concrete level the last sent message used; shown on the Auto chip. */
+    val effectiveThinkingMode: ThinkingMode = ThinkingMode.BALANCED,
+    /** Thinking mode new chats start with (Settings). */
+    val defaultThinkingMode: ThinkingMode = ThinkingMode.AUTO,
     val antigravityModels: List<String> = emptyList(),
     val antigravityModelsLoading: Boolean = false,
     val localGguf: LocalGgufUiState = LocalGgufUiState(),
@@ -509,9 +516,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val vault = ApiKeyVault(application)
     private val preferences = AppPreferences(application)
-    private val opencodeRuntime = OpenCodeRuntimeBridge(application) { profile -> vault.get(profile.apiKeyVaultId) }
+    private val opencodeRuntime = OpenCodeRuntimeBridge(application, { profile -> vault.get(profile.apiKeyVaultId) }, thinkingMode = { _state.value.effectiveThinkingMode })
     private val claudeRuntime = ClaudeRuntimeBridge(application) { profile -> vault.get(profile.apiKeyVaultId) }
-    private val dshRuntime = DshRuntimeBridge(application) { profile -> vault.get(profile.apiKeyVaultId) }
+    private val dshRuntime = DshRuntimeBridge(application, { profile -> vault.get(profile.apiKeyVaultId) }, thinkingMode = { _state.value.effectiveThinkingMode })
     private val installer = RuntimeInstaller(application)
     private val workspaceGit = WorkspaceGit(installer, application.cacheDir)
     private var workspaceGitRefresh = 0L
@@ -538,7 +545,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     private val localGgufPreferences = LocalGgufPreferences(application)
     private val localModelStore = LocalModelStore(application, localGgufPreferences)
-    private val localRuntime = LocalGgufBridge(application, localModelStore, localGgufPreferences)
+    private val localRuntime = LocalGgufBridge(application, localModelStore, localGgufPreferences, thinkingMode = { _state.value.effectiveThinkingMode })
     private val hermesClient = HermesClient()
     private val hermesRuntime = HermesRuntimeBridge(
         config = {
@@ -647,6 +654,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             antigravityModel = preferences.antigravityModel,
             antigravityModels = preferences.antigravityModels,
             antigravityEffort = preferences.antigravityEffort,
+            thinkingMode = preferences.defaultThinkingMode,
+            defaultThinkingMode = preferences.defaultThinkingMode,
             localGguf = localGgufSnapshot(),
             hermes = hermesSnapshot(),
             themeMode = runCatching { com.jarves.mh.ui.theme.AppThemeMode.valueOf(preferences.themeMode.uppercase()) }
@@ -2291,6 +2300,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(galaxyBackgroundEnabled = enabled) }
     }
 
+    /** Chip tap: Cepat -> Seimbang -> Mendalam, applies from the next message. */
+    fun cycleThinkingMode() = setChatThinkingMode(_state.value.thinkingMode.next())
+
+    fun setChatThinkingMode(mode: ThinkingMode) {
+        val current = _state.value
+        val project = current.activeProject
+        val chatId = current.activeChatId
+        if (project != null && chatId != null) {
+            preferences.saveChatThinkingMode(project.id, chatId, mode)
+        }
+        _state.update {
+            it.copy(
+                thinkingMode = mode,
+                effectiveThinkingMode = if (mode.isConcrete) mode else it.effectiveThinkingMode,
+            )
+        }
+        // Antigravity owns its effort through the model ID / --effort flag;
+        // keep it in step so the chip is truthful on that tab too. Auto is
+        // resolved per message in startPrompt instead.
+        if (current.agentKind == AgentKind.ANTIGRAVITY && mode.isConcrete) {
+            setAntigravityEffort(mode.reasoningEffort, syncMode = false)
+        }
+    }
+
+    /** Settings default for new chats; the open chat keeps its own mode. */
+    fun setDefaultThinkingMode(mode: ThinkingMode) {
+        preferences.defaultThinkingMode = mode
+        _state.update { it.copy(defaultThinkingMode = mode) }
+    }
+
     fun setLanguage(code: String) {
         preferences.languageCode = code
         _state.update { it.copy(languageCode = code) }
@@ -3276,7 +3315,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setAntigravityEffort(effort: String) {
+    fun setAntigravityEffort(effort: String, syncMode: Boolean = true) {
         if (effort !in setOf("low", "medium", "high", "xhigh")) return
         val current = _state.value
         val matchingModel = antigravityModelWithEffort(current.antigravityModel, effort)
@@ -3299,10 +3338,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         preferences.antigravityEffort = effort
         matchingModel?.let { preferences.antigravityModel = it }
+        val mode = ThinkingMode.fromAntigravityEffort(effort)
+        if (syncMode) {
+            preferences.defaultThinkingMode = mode
+            val project = current.activeProject
+            val chatId = current.activeChatId
+            if (project != null && chatId != null) {
+                preferences.saveChatThinkingMode(project.id, chatId, mode)
+            }
+        }
         _state.update {
             it.copy(
                 antigravityEffort = effort,
                 antigravityModel = matchingModel ?: it.antigravityModel,
+                thinkingMode = if (syncMode) mode else it.thinkingMode,
+                effectiveThinkingMode = mode,
+                defaultThinkingMode = if (syncMode) mode else it.defaultThinkingMode,
             )
         }
     }
@@ -3734,6 +3785,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 readOnlyMessages = emptyList(),
                 projectChats = chats,
                 activeChatId = activeChat.id,
+                thinkingMode = preferences.loadChatThinkingMode(project.id, activeChat.id),
                 messages = msgs,
                 liveProcess = emptyList(),
                 liveThinking = false,
@@ -3925,7 +3977,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         File(getApplication<Application>().filesDir, "workspaces/${project.id}").mkdirs()
         val firstChat = ProjectChat(title = str(R.string.vm_new_chat))
         preferences.saveProjectChats(project.id, listOf(firstChat))
-        _state.update { it.copy(projectChats = listOf(firstChat), activeChatId = firstChat.id) }
+        _state.update { it.copy(projectChats = listOf(firstChat), activeChatId = firstChat.id, thinkingMode = it.defaultThinkingMode) }
         refreshProjectFiles()
     }
 
@@ -4732,6 +4784,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 projectChats = chats,
                 activeChatId = chat.id,
+                thinkingMode = it.defaultThinkingMode,
                 messages = listOf(ChatMessage(fromUser = false, text = "Hi! Tell me what you want to build or change.")),
                 liveProcess = emptyList(),
                 liveThinking = false,
@@ -4753,6 +4806,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 activeChatId = chat.id,
+                thinkingMode = preferences.loadChatThinkingMode(project.id, chat.id),
                 messages = saved.ifEmpty { listOf(ChatMessage(fromUser = false, text = "Hi! Tell me what you want to build or change.")) },
                 liveProcess = emptyList(),
                 liveThinking = false,
@@ -5716,6 +5770,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appendLine("These files were explicitly attached by the user. Inspect them only as needed for the request.")
             appendLine("</attached_files>")
         }
+        // Auto picks the level from the task itself; concrete modes pass
+        // through. The chip shows the resolved level for this message.
+        val effectiveMode = _state.value.thinkingMode.resolve(
+            prompt = requestText,
+            attachmentCount = attachments.size,
+            attachmentBytes = attachments.sumOf { it.sizeBytes },
+        )
+        _state.update { it.copy(effectiveThinkingMode = effectiveMode) }
+        if (_state.value.agentKind == AgentKind.ANTIGRAVITY) {
+            setAntigravityEffort(effectiveMode.reasoningEffort, syncMode = false)
+        }
         failedApiKeyIds.clear()
         activeSessionMadeProgress = false
         activeRuntimeRequest = RuntimeRetryRequest(
@@ -6224,6 +6289,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return false
         }
         activeSessionMadeProgress = false
+        if (_state.value.thinkingMode == ThinkingMode.AUTO) {
+            _state.update { it.copy(effectiveThinkingMode = ThinkingMode.DEEP) }
+        }
         _state.update {
             it.copy(
                 activeSessionId = null,

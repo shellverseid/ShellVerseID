@@ -6,6 +6,7 @@ import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ProjectKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.RuntimeEvent
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.runtime.RuntimeBridge
 import java.util.UUID
@@ -69,6 +70,7 @@ class LocalGgufBridge(
     private val preferences: LocalGgufPreferences = LocalGgufPreferences(context),
     private val systemPrompt: String? = DEFAULT_SYSTEM_PROMPT,
     private val messages: LocalGgufMessages = LocalGgufMessages(),
+    private val thinkingMode: () -> ThinkingMode = { ThinkingMode.BALANCED },
 ) : RuntimeBridge {
 
     private val native = LlamaNative()
@@ -192,7 +194,7 @@ class LocalGgufBridge(
             }
         }
         val resultCode = runCatching {
-            native.generate(handle, renderedPrompt, settings.maxTokens, settings.temperature, callback)
+            native.generate(handle, renderedPrompt, thinkingMode().localMaxTokens(settings.maxTokens), settings.temperature, callback)
         }.getOrElse { -1 }
         emitPieces(splitter.finish())
         if (pendingAnswer.isNotEmpty()) {

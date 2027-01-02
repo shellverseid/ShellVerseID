@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -103,6 +104,7 @@ import com.jarves.mh.model.DSH_PROTOCOL_PROVIDERS
 import com.jarves.mh.model.DevStack
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.providersForAgent
 import com.jarves.mh.network.ConnectionValidation
 import com.jarves.mh.network.DiscoveredModel
@@ -117,7 +119,7 @@ import com.jarves.mh.ui.theme.PocketOrange
 import kotlinx.coroutines.launch
 import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
-private enum class SettingsSection { APPEARANCE, LANGUAGE, TOOLS, RUNTIME, DIAGNOSTICS, BACKUP, UPDATE_CHANNEL }
+private enum class SettingsSection { APPEARANCE, THINKING, LANGUAGE, TOOLS, RUNTIME, DIAGNOSTICS, BACKUP, UPDATE_CHANNEL }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +130,7 @@ fun SettingsScreen(
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetGalaxyBackground: (Boolean) -> Unit = {},
+    onSetDefaultThinkingMode: (ThinkingMode) -> Unit = {},
     onSetLanguage: (String) -> Unit = {},
     onPing: () -> Unit,
     onClearTerminal: () -> Unit,
@@ -261,6 +264,73 @@ fun SettingsScreen(
                     onClick = onOpenMemory,
                     opensScreen = true,
                 ) {}
+            }
+            item {
+                val defaultModeLabel = stringResource(
+                    when (state.defaultThinkingMode) {
+                        ThinkingMode.AUTO -> R.string.thinking_mode_auto
+                        ThinkingMode.FAST -> R.string.thinking_mode_fast
+                        ThinkingMode.BALANCED -> R.string.thinking_mode_balanced
+                        ThinkingMode.DEEP -> R.string.thinking_mode_deep
+                    },
+                )
+                SettingsAccordion(
+                    title = stringResource(R.string.thinking_mode_title),
+                    subtitle = stringResource(R.string.thinking_mode_settings_summary, defaultModeLabel),
+                    icon = Icons.Default.Psychology,
+                    expanded = expanded == SettingsSection.THINKING,
+                    onClick = { toggle(SettingsSection.THINKING) },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ThinkingMode.entries.forEachIndexed { index, mode ->
+                            val isSelected = state.defaultThinkingMode == mode
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSetDefaultThinkingMode(mode) }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(
+                                            when (mode) {
+                                                ThinkingMode.AUTO -> R.string.thinking_mode_auto
+                                                ThinkingMode.FAST -> R.string.thinking_mode_fast
+                                                ThinkingMode.BALANCED -> R.string.thinking_mode_balanced
+                                                ThinkingMode.DEEP -> R.string.thinking_mode_deep
+                                            },
+                                        ),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            when (mode) {
+                                                ThinkingMode.AUTO -> R.string.thinking_mode_auto_desc
+                                                ThinkingMode.FAST -> R.string.thinking_mode_fast_desc
+                                                ThinkingMode.BALANCED -> R.string.thinking_mode_balanced_desc
+                                                ThinkingMode.DEEP -> R.string.thinking_mode_deep_desc
+                                            },
+                                        ),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                SelectionDot(isSelected)
+                            }
+                            if (index != ThinkingMode.entries.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.thinking_mode_settings_note),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
             }
             item {
                 SettingsAccordion(

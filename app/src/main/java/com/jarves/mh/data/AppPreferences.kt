@@ -11,6 +11,7 @@ import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.apiKeyVaultId
 import com.jarves.mh.model.defaultDshApiForProvider
 import com.jarves.mh.model.projectSlug
@@ -77,6 +78,22 @@ class AppPreferences(private val context: Context) {
     var antigravityEffort: String
         get() = preferences.getString("agent_antigravity_effort", "high") ?: "high"
         set(value) { preferences.edit().putString("agent_antigravity_effort", value).apply() }
+
+    /** Thinking mode applied to new chats; each chat can override it from the chip. */
+    var defaultThinkingMode: ThinkingMode
+        get() = ThinkingMode.fromStored(preferences.getString("thinking_mode_default", null))
+        set(value) { preferences.edit().putString("thinking_mode_default", value.stableId).apply() }
+
+    fun saveChatThinkingMode(projectId: String, chatId: String, mode: ThinkingMode) {
+        preferences.edit().putString("thinking_mode_chat_${projectId}_$chatId", mode.stableId).apply()
+    }
+
+    /** The chat's own mode, or the Settings default when the chat never set one. */
+    fun loadChatThinkingMode(projectId: String, chatId: String): ThinkingMode =
+        ThinkingMode.fromStored(
+            preferences.getString("thinking_mode_chat_${projectId}_$chatId", null)
+                ?: defaultThinkingMode.stableId,
+        )
 
     /** Raw MCP server configuration ({"mcpServers": {...}}) passed to Claude Code (#78). */
     var mcpServersJson: String

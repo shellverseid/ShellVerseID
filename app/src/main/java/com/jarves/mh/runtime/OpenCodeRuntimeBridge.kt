@@ -11,6 +11,7 @@ import com.jarves.mh.model.ProjectKind
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.RuntimeEvent
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.model.normalizedGatewayApi
 import com.jarves.mh.model.parseCustomProviderHeaders
@@ -50,6 +51,7 @@ import org.json.JSONObject
 class OpenCodeRuntimeBridge(
     private val context: Context,
     private val secretFor: (ProviderProfile) -> String?,
+    private val thinkingMode: () -> ThinkingMode = { ThinkingMode.BALANCED },
 ) : RuntimeBridge {
     private val installer = RuntimeInstaller(context)
     private val checkpoints = WorkspaceCheckpoints(context.filesDir, context)
@@ -117,7 +119,7 @@ class OpenCodeRuntimeBridge(
                 context, installed, com.jarves.mh.model.AgentKind.OPENCODE,
                 projectId, workspace, guestWorkspacePath, selectedSkill,
             )
-            writeOpenCodeConfig(installed.rootfs, provider, skillSession?.mcpServers.orEmpty())
+            writeOpenCodeConfig(installed.rootfs, provider, skillSession?.mcpServers.orEmpty(), thinkingMode())
             val environment = linkedMapOf(
                 KEY_ENV to secret,
                 // Keep the run self-contained inside PRoot: no auto-update, no
@@ -338,9 +340,10 @@ class OpenCodeRuntimeBridge(
         rootfs: File,
         provider: ProviderProfile,
         mcpServers: Map<String, JSONObject>,
+        mode: ThinkingMode,
     ) {
         val dir = File(rootfs, "root/.config/opencode").apply { mkdirs() }
-        File(dir, "opencode.json").writeText(buildOpenCodeConfig(provider, mcpServers))
+        File(dir, "opencode.json").writeText(buildOpenCodeConfig(provider, mcpServers, mode))
     }
 
     override suspend fun respondToApproval(request: ToolRequest, approved: Boolean) {
@@ -644,15 +647,33 @@ internal fun openCodeModelId(raw: String): String = raw.trim().removePrefix("mod
 internal fun buildOpenCodeConfig(
     profile: ProviderProfile,
     mcpServers: Map<String, JSONObject> = emptyMap(),
+    mode: ThinkingMode = ThinkingMode.BALANCED,
 ): String {
     val route = openCodeRouteForProfile(profile)
     val model = openCodeModelId(profile.model.ifBlank { profile.kind.defaultModel })
+    // Reasoning controls ride in the model's settings. OpenAI-style packages
+    // read reasoningEffort; Anthropic-style packages read the thinking
+    // budget. Models without a reasoning parameter ignore both.
+    val modelSettings = JSONObject()
+        .put("reasoningEffort", mode.reasoningEffort)
+        .put(
+            "thinking",
+            JSONObject()
+                .put("type", "enabled")
+                .put("budgetTokens", mode.thinkingBudgetTokens),
+        )
     val provider = JSONObject()
         .put("name", profile.kind.title)
         .put("env", JSONArray(listOf(OpenCodeRuntimeBridge.KEY_ENV)))
         .put("package", route.runtimePackage)
         .put("settings", JSONObject().put("baseURL", route.baseUrl))
-        .put("models", JSONObject().put(model, JSONObject().put("name", model)))
+        .put(
+            "models",
+            JSONObject().put(
+                model,
+                JSONObject().put("name", model).put("settings", modelSettings),
+            ),
+        )
     if (profile.kind == ProviderKind.CUSTOM && profile.customHeaders.isNotBlank()) {
         parseCustomProviderHeaders(profile.customHeaders)?.let { headers ->
             provider.put("headers", JSONObject(headers))

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thinking_mode_title">Thinking mode</string>
+    <string name="thinking_mode_auto">Automatic</string>
+    <string name="thinking_mode_auto_desc">Picks the level from the task</string>
+    <string name="thinking_mode_fast">Fast</string>
+    <string name="thinking_mode_balanced">Balanced</string>
+    <string name="thinking_mode_deep">Deep</string>
+    <string name="thinking_mode_fast_desc">Quick answers, saves quota</string>
+    <string name="thinking_mode_balanced_desc">Everyday balance of speed and quality</string>
+    <string name="thinking_mode_deep_desc">Full effort for hard tasks, slower</string>
+    <string name="thinking_mode_chip_desc">Thinking mode: %1$s. Tap to change.</string>
+    <string name="thinking_mode_settings_summary">Default for new chats: %1$s</string>
+    <string name="thinking_mode_settings_note">Sets how hard the agent thinks. It applies where the agent and model support a reasoning setting; some free models ignore it. Tap the chip above the prompt to change it per chat.</string>
+</resources>

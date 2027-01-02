@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thinking_mode_title">Mode berpikir</string>
+    <string name="thinking_mode_auto">Otomatis</string>
+    <string name="thinking_mode_auto_desc">Memilih level dari tugasnya</string>
+    <string name="thinking_mode_fast">Cepat</string>
+    <string name="thinking_mode_balanced">Seimbang</string>
+    <string name="thinking_mode_deep">Mendalam</string>
+    <string name="thinking_mode_fast_desc">Jawaban cepat, hemat kuota</string>
+    <string name="thinking_mode_balanced_desc">Seimbang buat kerja harian</string>
+    <string name="thinking_mode_deep_desc">Usaha penuh buat tugas berat, lebih lambat</string>
+    <string name="thinking_mode_chip_desc">Mode berpikir: %1$s. Ketuk untuk mengganti.</string>
+    <string name="thinking_mode_settings_summary">Default obrolan baru: %1$s</string>
+    <string name="thinking_mode_settings_note">Mengatur seberapa keras agent berpikir. Berlaku di agent dan model yang mendukung pengaturan reasoning; sebagian model gratis mengabaikannya. Ketuk chip di atas kotak prompt untuk mengganti per obrolan.</string>
+</resources>

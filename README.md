@@ -48,6 +48,7 @@ Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 - Dukungan MCP server, baik lokal maupun remote.
 - Browser ringan bawaan berbasis WebView Android yang tersedia untuk agent melalui MCP (`browser_open`, `browser_read`, `browser_click`, `browser_fill`, `browser_screenshot`), tanpa mesin browser tambahan di dalam APK.
 - Ingatan jangka panjang agent melalui MCP (`memory_save`, `memory_search`, `memory_list`, `memory_update`, `memory_delete`): fakta, preferensi, dan keputusan disimpan di penyimpanan internal perangkat, dengan cakupan global dan per proyek, dapat dilihat, diedit, dan dihapus dari Pengaturan. Kredensial ditolak dan tidak pernah disimpan.
+- Mode berpikir Otomatis/Cepat/Seimbang/Mendalam per obrolan melalui chip di atas kotak prompt, dengan default yang dapat diatur di Pengaturan. Mode diterjemahkan ke pengaturan reasoning masing-masing agent sejauh provider dan model mendukungnya; model yang tidak mendukung parameter tersebut mengabaikannya.
 
 ### Lainnya
 

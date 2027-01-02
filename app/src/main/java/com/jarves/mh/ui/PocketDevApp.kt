@@ -244,6 +244,7 @@ import com.jarves.mh.model.ProjectKind
 import com.jarves.mh.model.ProjectType
 import com.jarves.mh.model.AndroidTemplate
 import com.jarves.mh.model.ProjectChat
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.defaultDshApiForProvider
@@ -455,6 +456,7 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onSend = viewModel::sendPrompt,
                 onStop = viewModel::stopTask,
                 onSteerFollowUp = viewModel::steerQueuedFollowUp,
+                onCycleThinkingMode = viewModel::cycleThinkingMode,
                 onRemoveFollowUp = viewModel::removeQueuedFollowUp,
                 onApproval = viewModel::answerApproval,
                 onRefreshFiles = viewModel::refreshProjectFiles,
@@ -2648,6 +2650,7 @@ private fun RootScreenHost(
                     onValidateProvider = viewModel::validateProvider,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetGalaxyBackground = viewModel::setGalaxyBackgroundEnabled,
+                    onSetDefaultThinkingMode = viewModel::setDefaultThinkingMode,
                     onSetLanguage = viewModel::setLanguage,
                     onPing = viewModel::pingApi,
                     onClearTerminal = viewModel::clearTerminal,
@@ -4532,6 +4535,7 @@ private fun WorkspaceScreen(
     onStop: () -> Unit,
     onSteerFollowUp: (String) -> Unit,
     onRemoveFollowUp: (String) -> Unit,
+    onCycleThinkingMode: () -> Unit = {},
     onApproval: (Boolean) -> Unit,
     onRefreshFiles: () -> Unit,
     onLoadProjectDirectory: (String) -> Unit,
@@ -4949,6 +4953,9 @@ private fun WorkspaceScreen(
                     queuedFollowUps = state.queuedFollowUps,
                     onSteerFollowUp = onSteerFollowUp,
                     onRemoveFollowUp = onRemoveFollowUp,
+                    thinkingMode = state.thinkingMode,
+                    effectiveThinkingMode = state.effectiveThinkingMode,
+                    onCycleThinkingMode = onCycleThinkingMode,
                 )
                 WorkspaceTab.FILES -> FilesTab(
                     files = state.workspaceFiles,
@@ -6503,6 +6510,9 @@ private fun ChatTab(
     queuedFollowUps: List<QueuedFollowUp> = emptyList(),
     onSteerFollowUp: (String) -> Unit = {},
     onRemoveFollowUp: (String) -> Unit = {},
+    thinkingMode: ThinkingMode? = null,
+    effectiveThinkingMode: ThinkingMode = ThinkingMode.BALANCED,
+    onCycleThinkingMode: () -> Unit = {},
     readOnly: Boolean = false,
     readOnlyBlocked: Boolean = false,
     onContinueHere: () -> Unit = {},
@@ -6683,31 +6693,70 @@ private fun ChatTab(
 
                 val canSend = (prompt.isNotBlank() && prompt != "/") || pendingAttachments.isNotEmpty()
 
-                if (agentLabel.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.padding(bottom = 6.dp),
+                if (agentLabel.isNotBlank() || thinkingMode != null) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(6.dp)
-                                    .background(Color(0xFF58C99C), CircleShape),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                agentLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        if (agentLabel.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .background(Color(0xFF58C99C), CircleShape),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        agentLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        thinkingMode?.let { mode ->
+                            fun labelOf(m: ThinkingMode): Int = when (m) {
+                                ThinkingMode.AUTO -> R.string.thinking_mode_auto
+                                ThinkingMode.FAST -> R.string.thinking_mode_fast
+                                ThinkingMode.BALANCED -> R.string.thinking_mode_balanced
+                                ThinkingMode.DEEP -> R.string.thinking_mode_deep
+                            }
+                            val modeLabel = if (mode == ThinkingMode.AUTO) {
+                                stringResource(R.string.thinking_mode_auto) + " \u00B7 " +
+                                    stringResource(labelOf(effectiveThinkingMode))
+                            } else {
+                                stringResource(labelOf(mode))
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier.clickable(onClick = onCycleThinkingMode),
+                            ) {
+                                Text(
+                                    "\uD83E\uDDE0 $modeLabel",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
                         }
                     }
                 }

@@ -12,6 +12,7 @@ import com.jarves.mh.model.ProjectKind
 import com.jarves.mh.model.ProviderKind
 import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.RuntimeEvent
+import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
 import java.io.File
 import java.io.RandomAccessFile
@@ -44,6 +45,7 @@ import org.json.JSONObject
 class DshRuntimeBridge(
     private val context: Context,
     private val secretFor: (ProviderProfile) -> String?,
+    private val thinkingMode: () -> ThinkingMode = { ThinkingMode.BALANCED },
 ) : RuntimeBridge {
     private val installer = RuntimeInstaller(context)
     private val checkpoints = WorkspaceCheckpoints(context.filesDir, context)
@@ -123,7 +125,7 @@ class DshRuntimeBridge(
                 // dsh starts a fresh process per turn; the project is this app's conversation.
                 conversationId = projectId,
             )
-            writeDshSettings(installed.rootfs, route, provider)
+            writeDshSettings(installed.rootfs, route, provider, thinkingMode())
             val environment = linkedMapOf(
                 "DSH_HOME" to DSH_HOME_GUEST_PATH,
                 // PocketDev already confines the whole Linux guest with PRoot. Let dsh
@@ -570,9 +572,9 @@ class DshRuntimeBridge(
         true
     }
 
-    private fun writeDshSettings(rootfs: File, route: DshRoute, provider: ProviderProfile) {
+    private fun writeDshSettings(rootfs: File, route: DshRoute, provider: ProviderProfile, mode: ThinkingMode) {
         val home = File(rootfs, DSH_HOME_GUEST_PATH.removePrefix("/")).apply { mkdirs() }
-        File(home, "settings.yaml").writeText(buildDshSettings(route, provider))
+        File(home, "settings.yaml").writeText(buildDshSettings(route, provider, mode))
     }
 
     private suspend fun emitReasoningSummary(
@@ -861,7 +863,11 @@ internal fun withOpenCodeGoSession(
 }
 
 /** Pure settings.yaml body so the dsh contract can be tested without a rootfs. */
-internal fun buildDshSettings(route: DshRoute, provider: ProviderProfile): String {
+internal fun buildDshSettings(
+    route: DshRoute,
+    provider: ProviderProfile,
+    mode: ThinkingMode = ThinkingMode.BALANCED,
+): String {
     val model = openCodeModelId(provider.model.ifBlank { route.defaultModel })
     return buildString {
         appendLine("agent-default-model:")
@@ -869,6 +875,7 @@ internal fun buildDshSettings(route: DshRoute, provider: ProviderProfile): Strin
         appendLine("  model: ${dshYamlQuote(model)}")
         if (route.custom == null && route.name == "deepseek-official") {
             appendLine("llm-deepseek:")
+            appendLine("  reasoningEffort: ${mode.reasoningEffort}")
             appendLine("  streamIdleTimeoutMs: $DSH_STREAM_IDLE_TIMEOUT_MS")
         }
         if (route.custom != null) {
@@ -878,6 +885,16 @@ internal fun buildDshSettings(route: DshRoute, provider: ProviderProfile): Strin
             appendLine("      apiKeyEnv: ${route.keyEnv}")
             appendLine("      api: ${route.custom.api}")
             appendLine("      baseURL: ${dshYamlQuote(route.custom.baseUrl)}")
+            // Route default reasoning level; the model declares the levels
+            // below so dsh sends reasoning_effort (or the Anthropic budget).
+            // Endpoints without a reasoning parameter ignore it.
+            appendLine("      reasoning: ${mode.reasoningEffort}")
+            if (route.custom.api == "anthropic-messages") {
+                appendLine("      thinkingBudgets:")
+                appendLine("        low: ${ThinkingMode.FAST.thinkingBudgetTokens}")
+                appendLine("        medium: ${ThinkingMode.BALANCED.thinkingBudgetTokens}")
+                appendLine("        high: ${ThinkingMode.DEEP.thinkingBudgetTokens}")
+            }
             appendLine("      streamIdleTimeoutMs: $DSH_STREAM_IDLE_TIMEOUT_MS")
             if (route.headers.isNotEmpty()) {
                 appendLine("      headers:")
@@ -887,6 +904,10 @@ internal fun buildDshSettings(route: DshRoute, provider: ProviderProfile): Strin
             }
             appendLine("      models:")
             appendLine("        - id: ${dshYamlQuote(model)}")
+            appendLine("          reasoningEfforts:")
+            appendLine("            low: low")
+            appendLine("            medium: medium")
+            appendLine("            high: high")
         }
     }
 }
