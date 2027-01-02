@@ -4,9 +4,9 @@
 
   # ShellVerse
 
-  **Bangun dari ponselmu, ditemani agent yang mengingat.**
+  **Membangun proyek dari ponselmu.**
 
-  Ngobrol, browsing, coding, membuat proyekmu.
+  Ngobrol, browsing, coding.
 
   [![Android 9+](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#persyaratan)
   [![ARM64](https://img.shields.io/badge/CPU-ARM64-00E5FF?style=flat-square)](#persyaratan)
