@@ -2293,8 +2293,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(themeMode = mode) }
     }
 
-    }
-
     /** Chip tap: Cepat -> Seimbang -> Mendalam, applies from the next message. */
     fun cycleThinkingMode() = setChatThinkingMode(_state.value.thinkingMode.next())
 
