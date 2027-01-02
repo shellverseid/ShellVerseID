@@ -265,6 +265,12 @@
     <string name="agent_choose_title">Pilih agen coding</string>
     <string name="agent_choose_desc">Ganti jika layanan saat ini tidak tersedia. Login dan kredensialmu yang sudah ada tetap tersimpan.</string>
     <string name="agent_recommended">Direkomendasikan</string>
+    <string name="agent_status_active">Aktif</string>
+    <string name="agent_status_ready">Siap</string>
+    <string name="agent_status_not_installed">Belum terinstall · tap untuk membuka pengaturan agent</string>
+    <string name="agent_status_not_signed_in">Belum login · tap untuk membuka pengaturan agent</string>
+    <string name="agent_status_no_model">Belum ada model · tap untuk membuka pengaturan agent</string>
+    <string name="agent_picker_chat_desc">Ganti agent untuk obrolan ini. Agent yang belum siap akan membuka pengaturan agent.</string>
     <string name="agent_title_claude">Claude Code</string>
     <string name="agent_title_deepseek">DeepSeek Harness</string>
     <string name="agent_title_antigravity">Antigravity CLI</string>

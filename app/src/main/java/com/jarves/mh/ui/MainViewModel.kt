@@ -452,6 +452,8 @@ data class AppUiState(
     val agentKind: AgentKind = AgentKind.OPENCODE,
     val primaryAgentKind: AgentKind = AgentKind.OPENCODE,
     val installedAgentVersions: Map<AgentKind, String> = emptyMap(),
+    /** Saved model label per CLI agent, shown in the chat agent picker. */
+    val agentModels: Map<AgentKind, String> = emptyMap(),
     val agentInstalling: AgentKind? = null,
     val agentMessage: String? = null,
     val agentProgress: Float = 0f,
@@ -643,6 +645,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             agentKind = initialAgentKind,
             primaryAgentKind = initialPrimaryAgentKind,
             provider = preferences.loadProvider(vault, initialAgentKind),
+            agentModels = agentModelLabels(initialAgentKind, preferences.loadProvider(vault, initialAgentKind)),
             activeApiKeyName = vault.list(preferences.loadProvider(vault, initialAgentKind).apiKeyVaultId)
                 .firstOrNull(ApiKeyInfo::isActive)?.name,
             antigravityAuth = AntigravityAuthState(
@@ -2738,7 +2741,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         preferences.saveProvider(saved, _state.value.agentKind)
         preferences.onboardingComplete = true
-        _state.update { it.copy(onboardingComplete = true, provider = saved, startupStage = StartupStage.READY) }
+        _state.update { it.copy(onboardingComplete = true, provider = saved, agentModels = agentModelLabels(it.agentKind, saved), startupStage = StartupStage.READY) }
         refreshActiveApiKey(profile.kind)
         autoPingApi()
     }
@@ -3078,6 +3081,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(backgroundSetupComplete = true) }
     }
 
+    /** Model label saved for each API-key agent, for the chat agent picker. */
+    private fun agentModelLabels(
+        currentKind: AgentKind,
+        currentProvider: ProviderProfile,
+    ): Map<AgentKind, String> = listOf(AgentKind.OPENCODE, AgentKind.DEEPSEEK_HARNESS).associateWith { kind ->
+        if (kind == currentKind) currentProvider.model
+        else runCatching { preferences.loadProvider(vault, kind).model }.getOrDefault("")
+    }
+
     /** Called from the first-launch setup screen; persists the agent choice for setup and Settings. */
     fun selectAgent(kind: AgentKind) {
         if (_state.value.agentKind == kind) return
@@ -3104,6 +3116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 agentKind = kind,
                 primaryAgentKind = if (selectingInitialAgent) kind else current.primaryAgentKind,
                 provider = provider,
+                agentModels = agentModelLabels(kind, provider),
                 activeApiKeyName = vault.list(provider.apiKeyVaultId).firstOrNull(ApiKeyInfo::isActive)?.name,
                 // Ping results belong to the previous agent; never leak them across.
                 apiPingStatus = ApiPingStatus.IDLE,

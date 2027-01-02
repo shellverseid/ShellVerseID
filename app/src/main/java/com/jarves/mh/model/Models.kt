@@ -173,6 +173,27 @@ val SELECTABLE_AGENT_KINDS: List<AgentKind> = listOf(
     AgentKind.LOCAL_GGUF,
 )
 
+/** Whether an agent can answer right now, for honest picker status labels. */
+enum class AgentReadiness { READY, NOT_INSTALLED, NOT_SIGNED_IN, NO_MODEL }
+
+fun agentReadiness(
+    kind: AgentKind,
+    installed: Boolean,
+    antigravitySignedIn: Boolean,
+    hasLocalModel: Boolean,
+): AgentReadiness = when (kind) {
+    AgentKind.OPENCODE, AgentKind.DEEPSEEK_HARNESS ->
+        if (installed) AgentReadiness.READY else AgentReadiness.NOT_INSTALLED
+    AgentKind.ANTIGRAVITY -> when {
+        !installed -> AgentReadiness.NOT_INSTALLED
+        !antigravitySignedIn -> AgentReadiness.NOT_SIGNED_IN
+        else -> AgentReadiness.READY
+    }
+    AgentKind.LOCAL_GGUF ->
+        if (hasLocalModel) AgentReadiness.READY else AgentReadiness.NO_MODEL
+    else -> AgentReadiness.NOT_INSTALLED
+}
+
 /** True for the on-device GGUF agent: no runtime bundle, provider or API key. */
 val AgentKind.isLocalGguf: Boolean get() = this == AgentKind.LOCAL_GGUF
 

@@ -227,6 +227,7 @@ internal fun formatAntigravityModelTier(id: String): String {
 @Composable
 fun AgentScreen(
     state: AppUiState,
+    initialViewedAgent: AgentKind? = null,
     onSaveProvider: (ProviderProfile, String) -> Unit,
     onDiscoverModels: suspend (ProviderProfile, String) -> ModelDiscoveryResult,
     onValidateProvider: suspend (ProviderProfile, String, List<DiscoveredModel>) -> ConnectionValidation,
@@ -312,7 +313,9 @@ fun AgentScreen(
     var showAntigravityModelSheet by rememberSaveable { mutableStateOf(false) }
     var antigravitySearch by rememberSaveable { mutableStateOf("") }
     var antigravityCode by rememberSaveable { mutableStateOf("") }
-    var viewedAgent by rememberSaveable { mutableStateOf(state.agentKind) }
+    var viewedAgent by rememberSaveable(initialViewedAgent) {
+        mutableStateOf(initialViewedAgent ?: state.agentKind)
+    }
 
     val orderedAgents = remember(state.primaryAgentKind) {
         listOf(state.primaryAgentKind) + SELECTABLE_AGENT_KINDS.filterNot { it == state.primaryAgentKind }

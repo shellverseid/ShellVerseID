@@ -265,6 +265,12 @@
     <string name="agent_choose_title">Choose coding agent</string>
     <string name="agent_choose_desc">Switch if the current service is unavailable. Your existing login and credentials stay saved.</string>
     <string name="agent_recommended">Recommended</string>
+    <string name="agent_status_active">Active</string>
+    <string name="agent_status_ready">Ready</string>
+    <string name="agent_status_not_installed">Not installed yet · tap to open agent settings</string>
+    <string name="agent_status_not_signed_in">Not signed in yet · tap to open agent settings</string>
+    <string name="agent_status_no_model">No model imported yet · tap to open agent settings</string>
+    <string name="agent_picker_chat_desc">Switch the agent for this chat. Agents that are not ready yet open agent settings.</string>
     <string name="agent_title_opencode">OpenCode</string>
     <string name="agent_title_claude">Claude Code</string>
     <string name="agent_title_deepseek">DeepSeek Harness</string>

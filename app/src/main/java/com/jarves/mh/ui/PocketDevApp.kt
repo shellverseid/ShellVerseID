@@ -230,6 +230,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarves.mh.model.ActivityItem
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.AgentReadiness
+import com.jarves.mh.model.agentReadiness
 import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.model.ChatMessage
@@ -331,6 +333,8 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     var showSkills by rememberSaveable { mutableStateOf(false) }
     var showMcpServers by rememberSaveable { mutableStateOf(false) }
     var showMemory by rememberSaveable { mutableStateOf(false) }
+    var requestedRootScreen by rememberSaveable { mutableStateOf<RootScreen?>(null) }
+    var requestedAgentKind by rememberSaveable { mutableStateOf<String?>(null) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
     when {
@@ -448,6 +452,12 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 onStop = viewModel::stopTask,
                 onSteerFollowUp = viewModel::steerQueuedFollowUp,
                 onCycleThinkingMode = viewModel::cycleThinkingMode,
+                onSelectAgent = viewModel::selectAgent,
+                onOpenAgentSettings = { kind ->
+                    requestedAgentKind = kind.stableId
+                    requestedRootScreen = RootScreen.AGENT
+                    viewModel.closeProject()
+                },
                 onRemoveFollowUp = viewModel::removeQueuedFollowUp,
                 onApproval = viewModel::answerApproval,
                 onRefreshFiles = viewModel::refreshProjectFiles,
@@ -516,6 +526,12 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
         else -> navigationState.SaveableStateProvider("root") {
             RootScreenHost(
                 state, viewModel, projectsListState,
+                requestedScreen = requestedRootScreen,
+                requestedAgentKind = requestedAgentKind?.let { AgentKind.fromStored(it) },
+                onRequestConsumed = {
+                    requestedRootScreen = null
+                    requestedAgentKind = null
+                },
                 onOpenSkills = { showSkills = true },
                 onOpenMcpServers = { showMcpServers = true },
                 onOpenMemory = { showMemory = true },
@@ -1709,6 +1725,8 @@ private fun AgentChoiceRow(
     recommendedLabel: String,
     selected: Boolean,
     onClick: () -> Unit,
+    statusLabel: String? = null,
+    statusReady: Boolean = false,
 ) {
     val accent = when (agent) {
         AgentKind.OPENCODE -> Color(0xFFE86AA8)
@@ -1773,7 +1791,14 @@ private fun AgentChoiceRow(
             Spacer(Modifier.height(1.dp))
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(1.dp))
-            Text(agent.downloadNote, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                statusLabel ?: agent.downloadNote,
+                color = if (statusReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.5.sp,
+                fontWeight = if (statusReady) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Spacer(Modifier.width(10.dp))
         Box(
@@ -1791,18 +1816,55 @@ private fun AgentChoiceRow(
     }
 }
 
+
+/** One row of the chat agent picker: model label plus honest readiness. */
+private data class AgentPickerOption(
+    val kind: AgentKind,
+    val model: String,
+    val ready: Boolean,
+    val statusRes: Int,
+)
+
+private fun agentPickerOptions(state: AppUiState): List<AgentPickerOption> =
+    SELECTABLE_AGENT_KINDS.map { kind ->
+        val readiness = agentReadiness(
+            kind = kind,
+            installed = state.installedAgentVersions.containsKey(kind),
+            antigravitySignedIn = state.antigravityAuth.status == AntigravityAuthStatus.SIGNED_IN,
+            hasLocalModel = state.localGguf.activeModel != null,
+        )
+        val ready = readiness == AgentReadiness.READY
+        val model = when (kind) {
+            AgentKind.ANTIGRAVITY -> state.antigravityModel
+            AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.displayName.orEmpty()
+            else -> state.agentModels[kind].orEmpty()
+        }.trim()
+        val statusRes = when {
+            kind == state.agentKind && ready -> R.string.agent_status_active
+            readiness == AgentReadiness.READY -> R.string.agent_status_ready
+            readiness == AgentReadiness.NOT_SIGNED_IN -> R.string.agent_status_not_signed_in
+            readiness == AgentReadiness.NO_MODEL -> R.string.agent_status_no_model
+            else -> R.string.agent_status_not_installed
+        }
+        AgentPickerOption(kind = kind, model = model, ready = ready, statusRes = statusRes)
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AgentSwitchSheet(
     selected: AgentKind,
     onSelect: (AgentKind) -> Unit,
     onDismiss: () -> Unit,
+    options: List<AgentPickerOption> = emptyList(),
+    onOpenSettings: ((AgentKind) -> Unit)? = null,
 ) {
     // Resolve text before entering ModalBottomSheet. Dialog windows can expose
     // the activity's base resources instead of our dynamically localized context.
     val localizedContext = LocalContext.current
     val sheetTitle = localizedContext.getString(R.string.agent_choose_title)
-    val sheetDescription = localizedContext.getString(R.string.agent_choose_desc)
+    val sheetDescription = localizedContext.getString(
+        if (options.isEmpty()) R.string.agent_choose_desc else R.string.agent_picker_chat_desc,
+    )
     val recommendedLabel = localizedContext.getString(R.string.agent_recommended)
     val agentLabels = SELECTABLE_AGENT_KINDS.associateWith { agent ->
         localizedContext.getString(agent.titleRes()) to
@@ -1835,13 +1897,22 @@ private fun AgentSwitchSheet(
                 Column {
                     SELECTABLE_AGENT_KINDS.forEachIndexed { index, agent ->
                         val labels = agentLabels.getValue(agent)
+                        val option = options.firstOrNull { it.kind == agent }
                         AgentChoiceRow(
                             agent = agent,
                             title = labels.first,
-                            subtitle = labels.second,
+                            subtitle = option?.model?.takeIf { it.isNotBlank() } ?: labels.second,
                             recommendedLabel = recommendedLabel,
                             selected = agent == selected,
-                            onClick = { onSelect(agent) },
+                            onClick = {
+                                if (option == null || option.ready || agent == selected) {
+                                    onSelect(agent)
+                                } else {
+                                    onOpenSettings?.invoke(agent) ?: onSelect(agent)
+                                }
+                            },
+                            statusLabel = option?.let { localizedContext.getString(it.statusRes) },
+                            statusReady = option?.ready == true,
                         )
                         if (index != SELECTABLE_AGENT_KINDS.lastIndex) {
                             HorizontalDivider(
@@ -2517,11 +2588,22 @@ private fun RootScreenHost(
     state: AppUiState,
     viewModel: MainViewModel,
     projectsListState: LazyListState,
+    requestedScreen: RootScreen? = null,
+    requestedAgentKind: AgentKind? = null,
+    onRequestConsumed: () -> Unit = {},
     onOpenSkills: () -> Unit,
     onOpenMcpServers: () -> Unit,
     onOpenMemory: () -> Unit,
 ) {
     var screen by rememberSaveable { mutableStateOf(RootScreen.PROJECTS) }
+    var agentSettingsKind by rememberSaveable { mutableStateOf<AgentKind?>(null) }
+    LaunchedEffect(requestedScreen, requestedAgentKind) {
+        if (requestedScreen != null) {
+            screen = requestedScreen
+            agentSettingsKind = requestedAgentKind
+            onRequestConsumed()
+        }
+    }
     var showQuickTerminal by rememberSaveable { mutableStateOf(false) }
 
     if (state.showWhatsNew) {
@@ -2594,6 +2676,7 @@ private fun RootScreenHost(
                 )
                 RootScreen.AGENT -> AgentScreen(
                     state = state,
+                    initialViewedAgent = agentSettingsKind,
                     onSaveProvider = { profile, key ->
                         viewModel.updateProvider(profile, key)
                     },
@@ -4523,6 +4606,8 @@ private fun WorkspaceScreen(
     onSteerFollowUp: (String) -> Unit,
     onRemoveFollowUp: (String) -> Unit,
     onCycleThinkingMode: () -> Unit = {},
+    onSelectAgent: (AgentKind) -> Unit = {},
+    onOpenAgentSettings: (AgentKind) -> Unit = {},
     onApproval: (Boolean) -> Unit,
     onRefreshFiles: () -> Unit,
     onLoadProjectDirectory: (String) -> Unit,
@@ -4943,6 +5028,9 @@ private fun WorkspaceScreen(
                     thinkingMode = state.thinkingMode,
                     effectiveThinkingMode = state.effectiveThinkingMode,
                     onCycleThinkingMode = onCycleThinkingMode,
+                    agentOptions = agentPickerOptions(state),
+                    onSelectAgent = onSelectAgent,
+                    onOpenAgentSettings = onOpenAgentSettings,
                 )
                 WorkspaceTab.FILES -> FilesTab(
                     files = state.workspaceFiles,
@@ -6500,6 +6588,9 @@ private fun ChatTab(
     thinkingMode: ThinkingMode? = null,
     effectiveThinkingMode: ThinkingMode = ThinkingMode.BALANCED,
     onCycleThinkingMode: () -> Unit = {},
+    agentOptions: List<AgentPickerOption> = emptyList(),
+    onSelectAgent: (AgentKind) -> Unit = {},
+    onOpenAgentSettings: (AgentKind) -> Unit = {},
     readOnly: Boolean = false,
     readOnlyBlocked: Boolean = false,
     onContinueHere: () -> Unit = {},
@@ -6512,6 +6603,22 @@ private fun ChatTab(
         onDispose { view.keepScreenOn = false }
     }
     var prompt by rememberSaveable { mutableStateOf("") }
+    var showAgentPicker by rememberSaveable { mutableStateOf(false) }
+    if (showAgentPicker && agentOptions.isNotEmpty()) {
+        AgentSwitchSheet(
+            selected = agentKind,
+            options = agentOptions,
+            onSelect = { kind ->
+                showAgentPicker = false
+                onSelectAgent(kind)
+            },
+            onOpenSettings = { kind ->
+                showAgentPicker = false
+                onOpenAgentSettings(kind)
+            },
+            onDismiss = { showAgentPicker = false },
+        )
+    }
     val chatScope = rememberCoroutineScope()
     // True while the newest item (message, live panel, or approval card) is on screen.
     val readerAtBottom by remember {
@@ -6684,7 +6791,6 @@ private fun ChatTab(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .padding(bottom = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -6694,6 +6800,9 @@ private fun ChatTab(
                                 shape = RoundedCornerShape(999.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clickable(enabled = agentOptions.isNotEmpty()) { showAgentPicker = true },
                             ) {
                                 Row(
                                     Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -6712,7 +6821,16 @@ private fun ChatTab(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
+                                    if (agentOptions.isNotEmpty()) {
+                                        Icon(
+                                            Icons.Default.KeyboardArrowDown,
+                                            contentDescription = stringResource(R.string.agent_choose_title),
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -6741,6 +6859,7 @@ private fun ChatTab(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
