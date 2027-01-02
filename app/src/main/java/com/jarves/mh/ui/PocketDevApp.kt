@@ -655,7 +655,7 @@ private fun InitialLanguageSetupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Column { Text("ShellVerse", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -947,7 +947,7 @@ private fun BackgroundTaskSetupScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Column { Text("ShellVerse", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -1219,7 +1219,7 @@ private fun RuntimeSetupPromptScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Column { Text("ShellVerse", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 navigationIcon = {
@@ -2435,7 +2435,7 @@ private fun StartupErrorScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BrandMark(compact = true)
                         Spacer(Modifier.width(9.dp))
-                        Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Column { Text("ShellVerse", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 actions = {
@@ -3736,7 +3736,7 @@ private fun ProjectsScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
-                title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } },
+                title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Column { Text("ShellVerse", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } },
                 actions = {
                     ThemeToggleChip(
                         themeMode = state.themeMode,
@@ -3909,7 +3909,7 @@ private fun ProjectsScreen(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("ShellVerseID ${update.versionName}", fontWeight = FontWeight.Bold)
+                                Text("ShellVerse ${update.versionName}", fontWeight = FontWeight.Bold)
                                 Text(stringResource(R.string.ws_update_ready), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(stringResource(R.string.ws_update), color = PocketOrange, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -7782,10 +7782,10 @@ private fun EmptyState(icon: ImageVector, title: String, body: String) {
 private fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
     val size = if (compact) 32.dp else 50.dp
     val cornerRadius = if (compact) 9.dp else 14.dp
-    // The user's own ShellVerseID logo: spiral shell galaxy in sumi-e ink.
+    // The user's own ShellVerse logo: spiral shell galaxy in sumi-e ink.
     Image(
         painter = painterResource(R.drawable.shellverseid_logo),
-        contentDescription = "ShellVerseID",
+        contentDescription = "ShellVerse",
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)

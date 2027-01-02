@@ -1,8 +1,8 @@
 <div align="center">
 
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Logo ShellVerseID" width="120" height="120" style="border-radius: 28px;" />
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Logo ShellVerse" width="120" height="120" style="border-radius: 28px;" />
 
-  # ShellVerseID
+  # ShellVerse
 
   Workspace pengembangan berbasis AI agent untuk Android.
 
@@ -14,7 +14,7 @@
 
 ## Tentang
 
-ShellVerseID adalah aplikasi Android yang menyediakan lingkungan pengembangan lengkap di perangkat seluler. Aplikasi ini menjalankan distribusi Linux (Ubuntu) melalui PRoot, dilengkapi terminal interaktif, editor berkas, dan beberapa AI agent untuk membantu penulisan, peninjauan, dan eksekusi kode secara langsung dari perangkat.
+ShellVerse adalah aplikasi Android yang menyediakan lingkungan pengembangan lengkap di perangkat seluler. Aplikasi ini menjalankan distribusi Linux (Ubuntu) melalui PRoot, dilengkapi terminal interaktif, editor berkas, dan beberapa AI agent untuk membantu penulisan, peninjauan, dan eksekusi kode secara langsung dari perangkat.
 
 Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 
@@ -64,7 +64,7 @@ Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 
 ## Penggunaan
 
-1. Pasang APK ShellVerseID.
+1. Pasang APK ShellVerse.
 2. Selesaikan penyiapan awal; aplikasi akan mengunduh dan memasang runtime Linux satu kali.
 3. Pilih agent yang akan digunakan:
    - OpenCode, DeepSeek, atau Antigravity: masukkan API key provider di dalam aplikasi. Key hanya dikirim ke provider yang dipilih pengguna.
@@ -72,7 +72,7 @@ Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 4. Buat atau buka proyek, kemudian mulai bekerja dengan agent.
 
 > [!IMPORTANT]
-> Lingkungan Linux pada ShellVerseID berjalan melalui PRoot di dalam sandbox Android dan bukan merupakan batas keamanan setara mesin virtual. Jalankan hanya proyek dan dependensi yang tepercaya, dan jangan membagikan API key kepada pihak lain.
+> Lingkungan Linux pada ShellVerse berjalan melalui PRoot di dalam sandbox Android dan bukan merupakan batas keamanan setara mesin virtual. Jalankan hanya proyek dan dependensi yang tepercaya, dan jangan membagikan API key kepada pihak lain.
 
 ## Membangun dari kode sumber
 
@@ -96,7 +96,7 @@ Setiap push ke branch `main` dibangun secara otomatis melalui GitHub Actions; AP
 
 ## Kredit
 
-ShellVerseID dibangun di atas proyek open-source [Mobile Harness](https://github.com/techjarves/Mobile-Harness) dan [llama.cpp](https://github.com/ggml-org/llama.cpp).
+ShellVerse dibangun di atas proyek open-source [Mobile Harness](https://github.com/techjarves/Mobile-Harness) dan [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## Lisensi
 

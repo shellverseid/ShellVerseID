@@ -132,7 +132,6 @@ import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketOrange
 import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.ShellGradientBrush
-import MaterialTheme.colorScheme.onPrimary
 import kotlinx.coroutines.launch
 
 private data class KeyConnectionStatus(

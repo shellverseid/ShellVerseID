@@ -281,7 +281,7 @@ internal class BrowserToolServer(context: Context) : AutoCloseable {
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
                     settings.setSupportMultipleWindows(false)
-                    settings.userAgentString = settings.userAgentString + " ShellVerseID-Browser/1.0"
+                    settings.userAgentString = settings.userAgentString + " ShellVerse-Browser/1.0"
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val scheme = request?.url?.scheme?.lowercase()

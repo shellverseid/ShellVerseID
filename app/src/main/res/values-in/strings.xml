@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ShellVerseID</string>
+    <string name="app_name">ShellVerse</string>
 
     <!-- Navigation / Bottom Tabs -->
     <string name="tab_projects">Proyek</string>
@@ -107,7 +107,7 @@
 
     <!-- Background & Runtime Onboarding -->
     <string name="bg_setup_title">Siapkan agar setup berjalan lancar</string>
-    <string name="bg_setup_subtitle">Waktu setup tergantung toolchain yang kamu pilih berikutnya. Kamu boleh meninggalkan ShellVerseID berjalan di latar belakang selama proses berlangsung.</string>
+    <string name="bg_setup_subtitle">Waktu setup tergantung toolchain yang kamu pilih berikutnya. Kamu boleh meninggalkan ShellVerse berjalan di latar belakang selama proses berlangsung.</string>
     <string name="bg_step_notifications">Notifikasi</string>
     <string name="bg_step_background">Latar belakang</string>
     <string name="bg_step_task_protection">Perlindungan tugas</string>
@@ -122,7 +122,7 @@
     <string name="bg_notifications_settings">Buka pengaturan notifikasi</string>
     <string name="bg_notifications_skip">Lanjut tanpa notifikasi</string>
     <string name="bg_reliability_title">Keandalan latar belakang</string>
-    <string name="bg_reliability_desc">Izinkan ShellVerseID melanjutkan tugas saat kamu mengunci ponsel atau beralih ke aplikasi lain.</string>
+    <string name="bg_reliability_desc">Izinkan ShellVerse melanjutkan tugas saat kamu mengunci ponsel atau beralih ke aplikasi lain.</string>
     <string name="bg_reliability_privacy">Kamu tetap memegang kendali dan bisa menghentikan setiap tugas dari notifikasinya.</string>
     <string name="bg_reliability_settings">Buka pengaturan baterai</string>
     <string name="bg_reliability_skip">Lanjut tanpa pengecualian baterai</string>
@@ -134,7 +134,7 @@
 
     <string name="runtime_setup_device_check_badge">PEMERIKSAAN PERANGKAT</string>
     <string name="runtime_setup_device_ready_title">Siap membangun di ponsel ini</string>
-    <string name="runtime_setup_device_ready_desc">Ponselmu memenuhi persyaratan. Pilih alat coding-mu berikutnya dan ShellVerseID akan menangani setup-nya.</string>
+    <string name="runtime_setup_device_ready_desc">Ponselmu memenuhi persyaratan. Pilih alat coding-mu berikutnya dan ShellVerse akan menangani setup-nya.</string>
     <string name="runtime_setup_sys_compat">Kompatibilitas sistem</string>
     <string name="runtime_setup_device_ready">Perangkatmu siap</string>
     <string name="runtime_setup_device_unsupported">Perangkat ini tidak didukung</string>
@@ -157,17 +157,17 @@
     <string name="runtime_setup_coding_agent_badge">AGEN CODING</string>
     <string name="runtime_setup_coding_agent_note">Hanya agen opsional yang dipilih yang diunduh. Kamu bisa menginstal atau mengganti agen nanti dari Pengaturan.</string>
     <string name="runtime_setup_optional_toolchains_badge">TOOLCHAIN OPSIONAL</string>
-    <string name="runtime_setup_install_btn">Instal ShellVerseID</string>
+    <string name="runtime_setup_install_btn">Instal ShellVerse</string>
 
     <!-- Setup and Runtime Installation Screens -->
-    <string name="setup_mobile_harness">Siapkan ShellVerseID</string>
+    <string name="setup_mobile_harness">Siapkan ShellVerse</string>
     <string name="setup_local_badge">Setup lokal</string>
     <string name="setup_build_workspace">Bangun workspace-mu</string>
     <string name="setup_installation_progress">Progres instalasi</string>
     <string name="setup_estimated_time">Perkiraan %1$s</string>
     <string name="setup_time_minutes">%1$d–%2$d menit</string>
     <string name="setup_live_terminal">Terminal setup langsung</string>
-    <string name="setup_background_note">Kamu bisa meninggalkan ShellVerseID di latar belakang dan memantau setup dari notifikasi.</string>
+    <string name="setup_background_note">Kamu bisa meninggalkan ShellVerse di latar belakang dan memantau setup dari notifikasi.</string>
     <string name="startup_msg_setting_up">Menyiapkan workspace-mu</string>
     <string name="startup_msg_preparing_tools">Menyiapkan alat coding-mu</string>
     <string name="startup_msg_almost_ready">Hampir siap</string>
@@ -186,7 +186,7 @@
     <string name="runtime_msg_preparing_bridge">Menyiapkan bridge runtime Android</string>
     <string name="runtime_msg_runtime_ready">Runtime privat siap</string>
     <string name="runtime_msg_setup_complete">Setup selesai</string>
-    <string name="runtime_msg_resuming_setup">Melanjutkan setup ShellVerseID</string>
+    <string name="runtime_msg_resuming_setup">Melanjutkan setup ShellVerse</string>
     <string name="runtime_msg_downloading_generic">Mengunduh %1$s</string>
     <string name="runtime_msg_installing_generic">Menginstal %1$s</string>
     <!-- Provider onboarding -->
@@ -197,7 +197,7 @@
     <string name="theme_chip_to_dark_desc">Mode terang aktif. Ketuk untuk mode gelap.</string>
     <string name="provider_setup_settings_title">Provider AI &amp; Pengaturan</string>
     <string name="provider_device_title">Ponselmu adalah workspace-nya</string>
-    <string name="provider_device_desc">ShellVerseID memeriksa kompatibilitas sebelum mengunduh runtime Linux privat.</string>
+    <string name="provider_device_desc">ShellVerse memeriksa kompatibilitas sebelum mengunduh runtime Linux privat.</string>
     <string name="provider_memory">Memori</string>
     <string name="provider_memory_mode">%1$s GB dapat digunakan · %2$s</string>
     <string name="provider_full_mode">Mode penuh</string>
@@ -208,7 +208,7 @@
     <string name="provider_step_of">LANGKAH %1$d DARI %2$d</string>
     <string name="provider_secure_setup">Setup aman</string>
     <string name="provider_connect_ai">Hubungkan AI-mu</string>
-    <string name="provider_connect_ai_desc">Pilih cara ShellVerseID mengakses model coding-mu.</string>
+    <string name="provider_connect_ai_desc">Pilih cara ShellVerse mengakses model coding-mu.</string>
     <string name="provider_keys_secure">API key dienkripsi di penyimpanan aman Android.</string>
     <string name="provider_continue">Lanjut</string>
     <string name="provider_use_another_agent">Gunakan agen coding lain</string>
@@ -242,7 +242,7 @@
     <string name="provider_free"> GRATIS</string>
     <string name="provider_encrypted_locally">Dienkripsi secara lokal</string>
     <string name="provider_endpoint_deepseek">DeepSeek Harness akan terhubung melalui endpoint API ini.</string>
-    <string name="provider_endpoint_translate">ShellVerseID akan menerjemahkan permintaan OpenCode untuk provider ini.</string>
+    <string name="provider_endpoint_translate">ShellVerse akan menerjemahkan permintaan OpenCode untuk provider ini.</string>
     <string name="provider_endpoint_claude">OpenCode akan terhubung melalui endpoint API ini.</string>
     <string name="provider_fixed_by">Ditetapkan oleh %1$s</string>
     <string name="provider_saved_key_placeholder">Tersimpan aman — kosongkan untuk mempertahankannya</string>
@@ -277,7 +277,7 @@
     <string name="agent_screen_title">Agen AI</string><string name="agent_status_testing">Menguji…</string><string name="agent_status_attention">Perhatian</string><string name="agent_status_online">Online</string><string name="agent_status_not_tested">Belum diuji</string><string name="agent_provider_title">Provider AI</string><string name="agent_custom_api_settings">Pengaturan API kustom</string><string name="agent_endpoint_protocol">Endpoint &amp; protokol</string><string name="agent_model_access">Model &amp; akses</string><string name="agent_discovering">Mencari…</string><string name="agent_discover_models">Temukan model</string><string name="agent_models_count">%1$d model</string><string name="agent_ai_model">Model AI</string><string name="agent_select_model">Pilih atau ketik ID model</string><string name="agent_subscription_token">Token langganan</string><string name="agent_credentials">Kredensial</string><string name="agent_test_connection">Tes koneksi</string><string name="agent_runtime_updates">Pembaruan runtime</string><string name="agent_updates_current">Agen terinstal tetap terbaru</string><string name="agent_check_updates">Periksa pembaruan</string><string name="agent_security_footer">API key dienkripsi di penyimpanan aman Android · Terminal dapat diakses dari proyek mana pun</string><string name="agent_approval_footer">Persetujuan alat otomatis · Berjalan di dalam workspace Linux privat</string>
     <string name="projects_importing">Mengimpor…</string><string name="projects_zip_file">File ZIP</string><string name="projects_cloning">Meng-clone…</string><string name="projects_git_url">URL Git</string><string name="projects_github_account">GitHub · @%1$s</string><string name="projects_connect_github">Hubungkan GitHub</string><string name="projects_browse_repositories">Jelajahi repository publik dan privat</string><string name="projects_sign_in_repositories">Masuk untuk mengakses repository-mu</string>
     <string name="agent_not_installed">%1$s belum terinstal</string><string name="agent_install_description">Instal paket agen %1$s-nya untuk menggunakannya dengan proyekmu yang sudah ada.</string><string name="agent_install_action">Instal %1$s</string>
-    <string name="agent_installing_binary">Menginstal binary agen…</string><string name="chat_welcome">Hai! Beri tahu aku apa yang ingin kamu buat atau ubah.</string><string name="chat_message_agent">Kirim pesan ke %1$s…</string><string name="workspace_files">File</string><string name="workspace_no_files">Belum ada file</string><string name="workspace_no_files_description">Minta agen coding-mu membuat sesuatu di proyek ini.</string><string name="workspace_project_terminal">Terminal Proyek</string><string name="workspace_terminal_ready">Terminal ShellVerseID siap.\nKetik perintah bash di bawah atau ketuk chip perintah cepat di atas.</string><string name="workspace_preview_url">URL Pratinjau</string><string name="workspace_preview_not_running">Pratinjau tidak berjalan</string><string name="workspace_preview_not_running_description">Masukkan URL localhost di atas, atau jalankan server web lokal di Terminal proyek.</string>
+    <string name="agent_installing_binary">Menginstal binary agen…</string><string name="chat_welcome">Hai! Beri tahu aku apa yang ingin kamu buat atau ubah.</string><string name="chat_message_agent">Kirim pesan ke %1$s…</string><string name="workspace_files">File</string><string name="workspace_no_files">Belum ada file</string><string name="workspace_no_files_description">Minta agen coding-mu membuat sesuatu di proyek ini.</string><string name="workspace_project_terminal">Terminal Proyek</string><string name="workspace_terminal_ready">Terminal ShellVerse siap.\nKetik perintah bash di bawah atau ketuk chip perintah cepat di atas.</string><string name="workspace_preview_url">URL Pratinjau</string><string name="workspace_preview_not_running">Pratinjau tidak berjalan</string><string name="workspace_preview_not_running_description">Masukkan URL localhost di atas, atau jalankan server web lokal di Terminal proyek.</string>
     <string name="agent_connection_verified">Koneksi %1$s terverifikasi.</string><string name="agent_status_verified">Terverifikasi</string>
     <string name="chat_attach_files">Lampirkan file</string><string name="chat_take_photo">Ambil foto</string><string name="chat_choose_files">Pilih file</string><string name="chat_camera_unavailable">Tidak ada aplikasi kamera yang tersedia</string>
     <string name="export_busy">Hentikan tugas, perintah terminal, build, atau penyimpanan file yang sedang berjalan sebelum mengekspor.</string>

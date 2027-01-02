@@ -6,7 +6,7 @@
     <string name="git_commit_push_title">Commit &amp; push</string>
     <string name="git_commit_push_description">Men-stage semua perubahan, melakukan commit, lalu mem-push branch saat ini ke origin. Menggunakan akun GitHub yang terhubung di Pengaturan.</string>
     <string name="git_commit_message">Pesan commit</string>
-    <string name="git_default_commit_message">Pembaruan dari ShellVerseID</string>
+    <string name="git_default_commit_message">Pembaruan dari ShellVerse</string>
     <string name="git_commit_push_action">Commit &amp; push</string>
     <string name="git_push_started">Melakukan commit dan push… lihat terminal untuk melihat progresnya</string>
     <string name="git_push_done">Perubahan ter-push</string>

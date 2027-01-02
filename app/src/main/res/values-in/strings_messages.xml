@@ -31,7 +31,7 @@
     <string name="vm_installer_start_failed">Tidak bisa memulai penginstal Android</string>
     <string name="vm_update_download_failed">Unduhan pembaruan gagal</string>
     <string name="vm_setup_offline">Hubungkan ke Wi-Fi atau data seluler, lalu coba lagi. Internet diperlukan untuk menyelesaikan penyiapan pertama.</string>
-    <string name="vm_setup_generic_error">Terjadi kesalahan saat menyiapkan ShellVerseID. Silakan coba lagi.</string>
+    <string name="vm_setup_generic_error">Terjadi kesalahan saat menyiapkan ShellVerse. Silakan coba lagi.</string>
     <string name="vm_antigravity_sign_in_first">Masuk ke Antigravity dulu</string>
     <string name="vm_stop_agent_before_switching">Hentikan agent saat ini sebelum beralih.</string>
     <string name="vm_preparing_named">Menyiapkan %1$s…</string>

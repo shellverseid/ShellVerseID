@@ -48,7 +48,7 @@
     <string name="ws_setup_expand_details">Perluas detail penyiapan</string>
     <string name="ws_jump_to_latest">Lompat ke yang terbaru</string>
     <string name="ws_error_offline">Kamu sedang offline</string>
-    <string name="ws_error_start_failed">ShellVerseID tidak berhasil dimulai</string>
+    <string name="ws_error_start_failed">ShellVerse tidak berhasil dimulai</string>
     <string name="ws_error_try_again_msg">Silakan coba lagi.</string>
     <string name="ws_setup_log_copied">Log penyiapan disalin</string>
     <string name="ws_copy_setup_logs">Salin log penyiapan</string>
@@ -70,7 +70,7 @@
     <string name="ws_github_signin">Masuk dengan GitHub</string>
     <string name="ws_github_starting">Memulai proses masuk GitHub…</string>
     <string name="ws_github_enter_code">Masukkan kode sekali pakai ini di halaman GitHub yang dibuka di browser kamu.</string>
-    <string name="ws_github_tap_code">Ketuk kode untuk menyalinnya. ShellVerseID akan terhubung secara otomatis setelah persetujuan.</string>
+    <string name="ws_github_tap_code">Ketuk kode untuk menyalinnya. ShellVerse akan terhubung secara otomatis setelah persetujuan.</string>
     <string name="ws_github_new_code">Buat kode baru</string>
     <string name="ws_github_select_repo">Pilih repositori</string>
     <string name="ws_github_refresh_repos">Muat ulang repositori</string>
@@ -79,9 +79,9 @@
     <string name="ws_repo_public">Publik</string>
     <string name="ws_disconnect">Putuskan sambungan</string>
     <string name="ws_update_to">Perbarui ke %1$s</string>
-    <string name="ws_update_default_notes">Dapatkan peningkatan dan perbaikan terbaru untuk ShellVerseID.</string>
+    <string name="ws_update_default_notes">Dapatkan peningkatan dan perbaikan terbaru untuk ShellVerse.</string>
     <string name="ws_update_download_size">Ukuran unduhan: %1$s</string>
-    <string name="ws_update_allow_unknown_apps">Izinkan ‘Instal aplikasi yang tidak dikenal’ untuk ShellVerseID. Tanpa izin ini, Android tidak akan menginstal pembaruan.</string>
+    <string name="ws_update_allow_unknown_apps">Izinkan ‘Instal aplikasi yang tidak dikenal’ untuk ShellVerse. Tanpa izin ini, Android tidak akan menginstal pembaruan.</string>
     <string name="ws_update_downloading_progress">Mengunduh %1$s / %2$s · %3$d%%</string>
     <string name="ws_update_downloading">Mengunduh %1$s</string>
     <string name="ws_update_verified_installing">Unduhan terverifikasi. Membuka penginstal Android…</string>
@@ -149,7 +149,7 @@
     <string name="ws_project_files">File proyek</string>
     <string name="ws_review_ai_changes">Tinjau semua perubahan yang dibuat AI.</string>
     <string name="ws_no_changes_yet">Belum ada perubahan</string>
-    <string name="ws_no_changes_desc">Minta ShellVerseID memperbarui proyek kamu.</string>
+    <string name="ws_no_changes_desc">Minta ShellVerse memperbarui proyek kamu.</string>
     <string name="ws_hide_diff">Sembunyikan diff baris demi baris</string>
     <string name="ws_tap_review_diff">Ketuk untuk meninjau diff</string>
     <string name="ws_undo_file">Urungkan file</string>

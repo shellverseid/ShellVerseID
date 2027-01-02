@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="recovery_title">ShellVerseID tidak dimulai dengan benar</string>
+    <string name="recovery_title">ShellVerse tidak dimulai dengan benar</string>
     <string name="recovery_body">Aplikasi tertutup atau membeku beberapa kali saat memulai. Proyek, file, API key, dan runtime Linux Anda masih ada di ponsel ini.</string>
     <string name="recovery_try_again">Coba lagi</string>
     <string name="recovery_hide_chats">Mulai tanpa riwayat chat</string>

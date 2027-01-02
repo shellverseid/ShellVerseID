@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rt_install_incomplete">Penyiapan runtime Core belum selesai. Buka kembali ShellVerseID untuk memperbaikinya.</string>
-    <string name="rt_install_unsupported_arch">Arsitektur tidak didukung: ShellVerseID memerlukan perangkat ARM64 atau emulator ARM64</string>
+    <string name="rt_install_incomplete">Penyiapan runtime Core belum selesai. Buka kembali ShellVerse untuk memperbaikinya.</string>
+    <string name="rt_install_unsupported_arch">Arsitektur tidak didukung: ShellVerse memerlukan perangkat ARM64 atau emulator ARM64</string>
     <string name="rt_install_preparing_runtime">Menyiapkan runtime pengembangan pribadi</string>
     <string name="rt_install_unpacking_core">Memverifikasi dan membuka paket runtime Core</string>
     <string name="rt_install_git_base_tools">Menginstal Git dan alat dasar</string>
@@ -45,28 +45,28 @@
     <string name="rt_install_runtime_ready">Runtime pribadi siap</string>
     <string name="rt_install_download_failed_http">Unduhan gagal dengan HTTP %1$d</string>
     <string name="rt_setup_preparing_workspace">Menyiapkan workspace coding pribadi Anda</string>
-    <string name="rt_setup_ready">ShellVerseID siap</string>
+    <string name="rt_setup_ready">ShellVerse siap</string>
     <string name="rt_setup_offline">Hubungkan ke Wi-Fi atau data seluler, lalu lanjutkan penyiapan.</string>
-    <string name="rt_setup_dpkg_interrupted">Penyiapan Linux terputus oleh Android. ShellVerseID akan memperbaikinya saat Anda mencoba lagi.</string>
-    <string name="rt_setup_failed_generic">ShellVerseID tidak dapat menyelesaikan penyiapan.</string>
+    <string name="rt_setup_dpkg_interrupted">Penyiapan Linux terputus oleh Android. ShellVerse akan memperbaikinya saat Anda mencoba lagi.</string>
+    <string name="rt_setup_failed_generic">ShellVerse tidak dapat menyelesaikan penyiapan.</string>
     <string name="rt_setup_paused">Penyiapan dijeda</string>
-    <string name="rt_setup_notification_title">Menyiapkan ShellVerseID</string>
+    <string name="rt_setup_notification_title">Menyiapkan ShellVerse</string>
     <string name="rt_setup_stop">Hentikan penyiapan</string>
     <string name="rt_setup_needs_attention">Penyiapan memerlukan perhatian</string>
     <string name="rt_setup_ready_detail">Workspace coding pribadi Anda sudah siap.</string>
-    <string name="rt_setup_channel_name">Penyiapan ShellVerseID</string>
+    <string name="rt_setup_channel_name">Penyiapan ShellVerse</string>
     <string name="rt_setup_channel_description">Menampilkan progres unduhan dan instalasi untuk lingkungan coding pribadi</string>
     <string name="rt_exec_default_project">proyek Anda</string>
-    <string name="rt_exec_default_title">ShellVerseID sedang bekerja</string>
+    <string name="rt_exec_default_title">ShellVerse sedang bekerja</string>
     <string name="rt_exec_stopping">Menghentikan dengan aman…</string>
     <string name="rt_exec_working_in">Bekerja di %1$s</string>
     <string name="rt_exec_task_completed">Tugas selesai</string>
-    <string name="rt_exec_finished_in">ShellVerseID selesai bekerja di %1$s.</string>
+    <string name="rt_exec_finished_in">ShellVerse selesai bekerja di %1$s.</string>
     <string name="rt_exec_task_attention">Tugas memerlukan perhatian</string>
-    <string name="rt_exec_could_not_finish">ShellVerseID tidak dapat menyelesaikan tugas.</string>
+    <string name="rt_exec_could_not_finish">ShellVerse tidak dapat menyelesaikan tugas.</string>
     <string name="rt_exec_stop_task">Hentikan tugas</string>
     <string name="rt_exec_channel_running">Menjalankan tugas coding</string>
-    <string name="rt_exec_channel_running_description">Menampilkan progres saat ShellVerseID bekerja di latar belakang</string>
+    <string name="rt_exec_channel_running_description">Menampilkan progres saat ShellVerse bekerja di latar belakang</string>
     <string name="rt_exec_channel_results">Hasil tugas</string>
     <string name="rt_exec_channel_results_description">Memberi tahu Anda saat tugas coding selesai atau memerlukan perhatian</string>
     <string name="rt_bridge_starting">Memulai %1$s…</string>
@@ -136,7 +136,7 @@
     <string name="rt_update_checksum_failed">APK yang diunduh gagal dalam verifikasi SHA-256</string>
     <string name="rt_update_prepare_failed">Tidak dapat menyiapkan pembaruan yang diunduh</string>
     <string name="rt_update_invalid_apk">File yang diunduh bukan APK yang valid</string>
-    <string name="rt_update_package_mismatch">Nama paket pembaruan tidak cocok dengan ShellVerseID</string>
+    <string name="rt_update_package_mismatch">Nama paket pembaruan tidak cocok dengan ShellVerse</string>
     <string name="rt_update_version_mismatch">Versi pembaruan tidak cocok dengan manifesnya</string>
     <string name="rt_update_signature_mismatch">Pembaruan tidak ditandatangani dengan kunci penandatanganan aplikasi yang terinstal</string>
     <string name="rt_api_http_public">http:// biasa hanya diizinkan untuk alamat jaringan lokal (seperti 192.168.x.x, 10.x.x.x, Tailscale, atau .local). Gunakan https:// untuk server ini.</string>

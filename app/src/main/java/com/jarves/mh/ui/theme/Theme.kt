@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// ShellVerseID ink palette, taken from the spiral shell logo: sumi-e ink on
+// ShellVerse ink palette, taken from the spiral shell logo: sumi-e ink on
 // warm paper. Light is cream paper with ink text; dark is ink black with
 // cream text. No pink/cyan gradients anywhere in the UI.
 val ShellInk = Color(0xFF1A1712)

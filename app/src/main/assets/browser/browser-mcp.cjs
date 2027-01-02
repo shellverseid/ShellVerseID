@@ -1,4 +1,4 @@
-// ShellVerseID lightweight browser MCP server.
+// ShellVerse lightweight browser MCP server.
 // Forwards tool calls to the app's offscreen WebView through the loopback
 // bridge; the URL and token arrive via environment from the app process.
 const readline = require('node:readline');

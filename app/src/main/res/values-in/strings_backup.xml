@@ -40,11 +40,11 @@
     <string name="backup_error_open_output">Tidak dapat menulis file cadangan</string>
     <string name="backup_error_open_input">Tidak dapat membuka file cadangan</string>
     <string name="backup_error_wrong_password">Kata sandi salah</string>
-    <string name="backup_error_newer">Cadangan ini berasal dari versi ShellVerseID yang lebih baru. Perbarui aplikasinya terlebih dahulu.</string>
+    <string name="backup_error_newer">Cadangan ini berasal dari versi ShellVerse yang lebih baru. Perbarui aplikasinya terlebih dahulu.</string>
     <string name="backup_error_space">Ruang penyimpanan kosong tidak cukup. Dibutuhkan sekitar %1$s.</string>
-    <string name="backup_error_invalid">File ini bukan cadangan ShellVerseID, atau file tersebut rusak.</string>
-    <string name="backup_notification_backing_up">Mencadangkan ShellVerseID</string>
-    <string name="backup_notification_restoring">Memulihkan ShellVerseID</string>
+    <string name="backup_error_invalid">File ini bukan cadangan ShellVerse, atau file tersebut rusak.</string>
+    <string name="backup_notification_backing_up">Mencadangkan ShellVerse</string>
+    <string name="backup_notification_restoring">Memulihkan ShellVerse</string>
     <string name="backup_notification_backup_done">Pencadangan selesai</string>
     <string name="backup_notification_restore_done">Pemulihan selesai</string>
     <string name="backup_notification_backup_failed">Pencadangan gagal</string>
