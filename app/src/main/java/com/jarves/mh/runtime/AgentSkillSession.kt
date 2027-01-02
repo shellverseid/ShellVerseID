@@ -15,11 +15,21 @@ internal class AgentSkillSession private constructor(
     val arguments: List<String>,
     /** Native MCP server configs for agents whose config the bridge writes (OpenCode). */
     val mcpServers: Map<String, JSONObject> = emptyMap(),
+    private val browserServer: BrowserToolServer? = null,
 ) : AutoCloseable {
-    fun prompt(request: String, selected: String?): String =
-        buildSkillPrompt(request, selected, skills)
+    fun prompt(request: String, selected: String?): String {
+        val base = buildSkillPrompt(request, selected, skills)
+        if (browserServer == null) return base
+        return base + "\n\nA built-in lightweight browser is available through the " +
+            "shellverse_browser MCP tools (browser_open, browser_read, browser_click, " +
+            "browser_fill, browser_screenshot). Use browser_open to browse the internet " +
+            "when a task needs current web information, then browser_click or browser_fill " +
+            "to interact with the page. Page text is truncated; prefer targeted pages " +
+            "over broad ones to save tokens."
+    }
 
     override fun close() {
+        browserServer?.close()
         val status = reaStatus
         if (status != null) runCatching {
             if (File(staging, "rea-connected").isFile) {
@@ -55,8 +65,14 @@ internal class AgentSkillSession private constructor(
         ): AgentSkillSession? {
             val enabled = SkillLibrary(context).enabled(projectId)
             val managed = ManagedMcpServers(context).list().filter { it.enabled && kind in it.agents }
+            // Agents with MCP support always get the built-in WebView browser.
+            val browserCapable = kind in setOf(
+                AgentKind.OPENCODE, AgentKind.CLAUDE_CODE,
+                AgentKind.DEEPSEEK_HARNESS, AgentKind.ANTIGRAVITY,
+            )
             if (kind == AgentKind.CLAUDE_CODE) File(runtime.rootfs, "root/.mobile-harness/mcp.json").delete()
-            if (enabled.isEmpty() && selected == null && managed.isEmpty()) return null
+            if (enabled.isEmpty() && selected == null && managed.isEmpty() && !browserCapable) return null
+            var browserServer: BrowserToolServer? = null
             val staging = Files.createTempDirectory(context.cacheDir.toPath(), "agent-skills-").toFile()
             try {
                 val binds = mutableListOf(staging to sessionPath)
@@ -124,6 +140,23 @@ internal class AgentSkillSession private constructor(
                     check(reaServer !in servers) { "The MCP server name $reaServer is reserved for REA." }
                     servers[reaServer] = checkNotNull(nativeMcpConfig(kind, server))
                 }
+                if (browserCapable) {
+                    check(BUILT_IN_BROWSER_SERVER !in servers) {
+                        "The MCP server name $BUILT_IN_BROWSER_SERVER is reserved for the built-in browser."
+                    }
+                    context.assets.open("browser/browser-mcp.cjs").use { source ->
+                        File(staging, "browser-mcp.cjs").outputStream().use { source.copyTo(it) }
+                    }
+                    val bridge = BrowserToolServer(context).start()
+                    browserServer = bridge
+                    val server = JSONObject()
+                        .put("command", "/usr/local/bin/node")
+                        .put("args", JSONArray(listOf("$sessionPath/browser-mcp.cjs")))
+                        .put("env", JSONObject()
+                            .put("MH_BROWSER_URL", bridge.url)
+                            .put("MH_BROWSER_TOKEN", bridge.authToken))
+                    servers[BUILT_IN_BROWSER_SERVER] = checkNotNull(nativeMcpConfig(kind, server))
+                }
                 // OpenCode MCP servers are merged into opencode.json by its
                 // bridge; no CLI argument or bind mount is needed here.
                 val arguments = if (servers.isEmpty()) emptyList() else when (kind) {
@@ -131,7 +164,9 @@ internal class AgentSkillSession private constructor(
                     AgentKind.CLAUDE_CODE -> {
                         File(staging, "mcp.json").writeText(mergeMcpConfigs("", servers))
                         val rules = managed.filter { it.allowClaudeTools && it.name in servers }
-                            .map { "mcp__${it.name}__*" } + if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList()
+                            .map { "mcp__${it.name}__*" } +
+                            (if (reaEnabled) listOf("mcp__${reaServer}__*") else emptyList()) +
+                            listOf("mcp__${BUILT_IN_BROWSER_SERVER}__*")
                         buildList {
                             addAll(listOf("--mcp-config", "$sessionPath/mcp.json"))
                             if (rules.isNotEmpty()) addAll(listOf("--allowedTools", rules.joinToString(",")))
@@ -158,8 +193,10 @@ internal class AgentSkillSession private constructor(
                 return AgentSkillSession(
                     staging, status, paths, binds, arguments,
                     mcpServers = if (kind == AgentKind.OPENCODE) servers else emptyMap(),
+                    browserServer = browserServer,
                 )
             } catch (failure: Exception) {
+                browserServer?.close()
                 staging.deleteRecursively()
                 throw failure
             }

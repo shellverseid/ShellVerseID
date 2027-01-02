@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val BUILT_IN_REA_SERVER = "mobile_harness_rea"
+internal const val BUILT_IN_BROWSER_SERVER = "shellverse_browser"
 
 internal data class ManagedMcpServer(
     val name: String,
@@ -41,6 +42,9 @@ internal fun validateMcpServer(server: ManagedMcpServer) {
         "Use a server name of up to 32 letters, numbers, underscores, or hyphens."
     }
     require(!server.name.equals(BUILT_IN_REA_SERVER, ignoreCase = true)) { "This name is reserved for REA." }
+    require(!server.name.equals(BUILT_IN_BROWSER_SERVER, ignoreCase = true)) {
+        "This name is reserved for the built-in browser."
+    }
     require(server.agents.isNotEmpty()) { "Select at least one agent." }
     val config = server.config
     when (mcpTransport(config)) {
