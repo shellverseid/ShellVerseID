@@ -6928,38 +6928,52 @@ private fun ClaudeActivityDisclosure(
     headline: String,
     isRunning: Boolean = false,
 ) {
+    // One collapsed summary row per agent turn by default; tapping it reveals every step,
+    // and each step can still be opened for its full detail. State is saveable and the
+    // caller keys this block by message id, so expansion survives scroll and recompose.
+    var groupExpanded by rememberSaveable { mutableStateOf(false) }
     var expandedItems by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     // Older saved chats may contain hundreds of polling steps. Rendering all of them inside
     // one lazy-list item can monopolize the UI thread, so show the latest useful window.
-    val visibleItems = items.takeLast(32)
+    val visibleItems = activityWindow(items)
+    val stepsLabel = if (items.size == 1) {
+        stringResource(R.string.ws_steps_one)
+    } else {
+        stringResource(R.string.ws_steps_many, items.size)
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
-        if (visibleItems.isEmpty()) {
-            ActivitySummaryRow(
-                item = null,
-                text = headline,
-                expanded = 0 in expandedItems,
-                showProgress = isRunning,
-                onToggle = {
-                    expandedItems = if (0 in expandedItems) expandedItems - 0 else expandedItems + 0
-                },
-            )
-            if (0 in expandedItems) ActivityExpandedDetail(null, stringResource(R.string.ws_activity_reviewing_request))
-        } else {
-            visibleItems.forEachIndexed { index, item ->
-                ActivitySummaryRow(
-                    item = item,
-                    text = compactActivityText(item),
-                    expanded = index in expandedItems,
-                    showProgress = isRunning && !item.isComplete,
-                    onToggle = {
-                        expandedItems = if (index in expandedItems) expandedItems - index else expandedItems + index
-                    },
-                )
-                if (index in expandedItems) ActivityExpandedDetail(item, activityDetail(item))
+        ActivitySummaryRow(
+            item = items.lastOrNull(),
+            text = if (items.isEmpty()) headline else "$headline · $stepsLabel",
+            expanded = groupExpanded,
+            showProgress = isRunning,
+            onToggle = { groupExpanded = !groupExpanded },
+        )
+        if (groupExpanded) {
+            if (visibleItems.isEmpty()) {
+                ActivityExpandedDetail(null, stringResource(R.string.ws_activity_reviewing_request))
+            } else {
+                Column(Modifier.padding(start = 12.dp)) {
+                    visibleItems.forEachIndexed { index, item ->
+                        ActivitySummaryRow(
+                            item = item,
+                            text = compactActivityText(item),
+                            expanded = index in expandedItems,
+                            showProgress = isRunning && !item.isComplete,
+                            onToggle = {
+                                expandedItems = if (index in expandedItems) expandedItems - index else expandedItems + index
+                            },
+                        )
+                        if (index in expandedItems) ActivityExpandedDetail(item, activityDetail(item))
+                    }
+                }
             }
         }
     }
 }
+
+/** Latest steps rendered when a turn is expanded; older steps stay in the saved data. */
+internal fun <T> activityWindow(items: List<T>): List<T> = items.takeLast(32)
 
 @Composable
 private fun AnimatedThinkingDots(
