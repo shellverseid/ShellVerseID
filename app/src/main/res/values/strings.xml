@@ -43,13 +43,6 @@
 
     <!-- Theme Modes -->
     <string name="theme_dark">Dark</string>
-    <string name="settings_galaxy_background">Galaxy background</string>
-    <string name="settings_galaxy_background_desc">Dim nebula and stars behind every screen. Off uses a plain background.</string>
-    <string name="galaxy_shortcut_label">Galaxy</string>
-    <string name="galaxy_shortcut_state_on">ON</string>
-    <string name="galaxy_shortcut_state_off">OFF</string>
-    <string name="galaxy_shortcut_on_desc">Galaxy background is on. Tap to turn it off.</string>
-    <string name="galaxy_shortcut_off_desc">Galaxy background is off. Tap to turn it on.</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System</string>
     <string name="theme_dark_subtitle">Dark theme</string>
@@ -198,6 +191,10 @@
     <string name="runtime_msg_installing_generic">Installing %1$s</string>
     <!-- Provider onboarding -->
     <string name="theme_toggle">Toggle theme</string>
+    <string name="theme_chip_dark">Dark</string>
+    <string name="theme_chip_light">Light</string>
+    <string name="theme_chip_to_light_desc">Light mode on. Tap for dark mode.</string>
+    <string name="theme_chip_to_dark_desc">Dark mode on. Tap for light mode.</string>
     <string name="provider_setup_settings_title">AI Provider &amp; Settings</string>
     <string name="provider_device_title">Your phone is the workspace</string>
     <string name="provider_device_desc">ShellVerseID checks compatibility before downloading the private Linux runtime.</string>

@@ -176,9 +176,6 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("theme_mode", "dark") ?: "dark"
         set(value) { preferences.edit().putString("theme_mode", value).apply() }
 
-    var galaxyBackgroundEnabled: Boolean
-        get() = preferences.getBoolean("galaxy_background_enabled", true)
-        set(value) { preferences.edit().putBoolean("galaxy_background_enabled", value).apply() }
 
     var languageCode: String
         get() = preferences.getString("language_code", "system") ?: "system"

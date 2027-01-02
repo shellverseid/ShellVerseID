@@ -283,9 +283,6 @@ import com.jarves.mh.ui.theme.PocketGreen
 import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.PocketOrange
 import com.jarves.mh.ui.theme.ShellGradientBrush
-import com.jarves.mh.ui.theme.GalaxyBackground
-import com.jarves.mh.ui.theme.ShellPink
-import com.jarves.mh.ui.theme.ShellPurple
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -304,8 +301,6 @@ import com.jarves.mh.ui.theme.AppThemeMode
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.ExtendedFloatingActionButton
-import com.jarves.mh.ui.theme.galaxyBarColor
-import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private enum class RootScreen(@StringRes val labelRes: Int, val icon: ImageVector) {
     PROJECTS(R.string.tab_projects, Icons.Default.Folder),
@@ -338,10 +333,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
     var showMemory by rememberSaveable { mutableStateOf(false) }
     val activeProjectId = state.activeProject?.id
     var draftSkill by rememberSaveable(activeProjectId, state.activeChatId) { mutableStateOf<String?>(null) }
-    // Galaxy backdrop only inside the project chat; every other screen stays plain.
-    val inChat = activeProjectId != null && state.workspaceVisible &&
-        !showSkills && !showMcpServers && !showMemory && state.readOnlyProject == null
-    GalaxyBackground(Modifier.fillMaxSize(), enabled = state.galaxyBackgroundEnabled && inChat) {
     when {
         state.startupStage == StartupStage.CHECKING -> StartupLoadingScreen(
             state = state,
@@ -531,7 +522,6 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
             )
         }
     }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -561,7 +551,7 @@ private fun AntigravityOnboardingScreen(
         )
     }
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.ws_agy_setup_title)) },
@@ -658,7 +648,7 @@ private fun InitialLanguageSetupScreen(
     onContinue: () -> Unit,
 ) {
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -676,7 +666,7 @@ private fun InitialLanguageSetupScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -950,7 +940,7 @@ private fun BackgroundTaskSetupScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -969,7 +959,7 @@ private fun BackgroundTaskSetupScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -1222,7 +1212,7 @@ private fun RuntimeSetupPromptScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -1248,7 +1238,7 @@ private fun RuntimeSetupPromptScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -1969,7 +1959,7 @@ private fun RuntimeInstallationScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -1987,7 +1977,7 @@ private fun RuntimeInstallationScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -2132,7 +2122,7 @@ private fun StartupLoadingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(galaxyScaffoldColor()),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2438,7 +2428,7 @@ private fun StartupErrorScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -2456,7 +2446,7 @@ private fun StartupErrorScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -2544,10 +2534,10 @@ private fun RootScreenHost(
     val terminalCurrentCommand by viewModel.terminalCurrentCommand.collectAsStateWithLifecycle()
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (!keyboardVisible) NavigationBar(containerColor = galaxyBarColor()) {
+            if (!keyboardVisible) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 RootScreen.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = screen == tab,
@@ -2601,7 +2591,6 @@ private fun RootScreenHost(
                     onPing = viewModel::pingApi,
                     onToggleTheme = viewModel::toggleTheme,
                     onInstallUpdate = viewModel::installAppUpdate,
-                    onSetGalaxyBackground = viewModel::setGalaxyBackgroundEnabled,
                 )
                 RootScreen.AGENT -> AgentScreen(
                     state = state,
@@ -2649,7 +2638,6 @@ private fun RootScreenHost(
                     onDiscoverModels = viewModel::discoverModels,
                     onValidateProvider = viewModel::validateProvider,
                     onSetThemeMode = viewModel::setThemeMode,
-                    onSetGalaxyBackground = viewModel::setGalaxyBackgroundEnabled,
                     onSetDefaultThinkingMode = viewModel::setDefaultThinkingMode,
                     onSetLanguage = viewModel::setLanguage,
                     onPing = viewModel::pingApi,
@@ -2838,7 +2826,7 @@ private fun ProviderSetupScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(if (onboarding) R.string.setup_mobile_harness else R.string.provider_setup_settings_title)) },
@@ -2865,7 +2853,7 @@ private fun ProviderSetupScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -3722,7 +3710,6 @@ private fun ProjectsScreen(
     onPing: () -> Unit,
     onToggleTheme: () -> Unit,
     onInstallUpdate: () -> Unit,
-    onSetGalaxyBackground: (Boolean) -> Unit = {},
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
@@ -3745,19 +3732,19 @@ private fun ProjectsScreen(
         if (state.appUpdate != null) showUpdateDialog = true
     }
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 8.dp),
                 title = { Row(verticalAlignment = Alignment.CenterVertically) { BrandMark(compact = true); Spacer(Modifier.width(9.dp)); Column { Text("ShellVerseID", fontWeight = FontWeight.Bold); Text("Multi-Agent Workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } },
                 actions = {
-                    GalaxyToggleChip(
-                        enabled = state.galaxyBackgroundEnabled,
-                        onToggle = { onSetGalaxyBackground(!state.galaxyBackgroundEnabled) },
+                    ThemeToggleChip(
+                        themeMode = state.themeMode,
+                        onToggle = onToggleTheme,
                     )
                     Spacer(Modifier.width(12.dp))
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -4470,7 +4457,7 @@ private fun ReadOnlyProjectScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -4491,7 +4478,7 @@ private fun ReadOnlyProjectScreen(
                 actions = {
                     ProjectChatsButton(onClick = { showChats = true })
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -4843,7 +4830,7 @@ private fun WorkspaceScreen(
         )
     }
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -4884,11 +4871,11 @@ private fun WorkspaceScreen(
                     ProjectChatsButton(onClick = { showChats = true })
                     if (state.isRunning) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
-            if (!keyboardVisible) NavigationBar(containerColor = galaxyBarColor()) {
+            if (!keyboardVisible) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 WorkspaceTab.entries.filter { it != WorkspaceTab.CHANGES }.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
@@ -5097,7 +5084,7 @@ private fun AndroidDashboardScreen(
     DisposableEffect(Unit) { onDispose(onStopLogcat) }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -5766,7 +5753,7 @@ private fun FileViewerScreen(
     val toolbarBackground = if (darkTheme) Color(0xFF161B22) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -5809,7 +5796,7 @@ private fun FileViewerScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -6878,7 +6865,7 @@ private fun ChatTab(
                                 Icon(
                                     imageVector = Icons.Default.ArrowUpward,
                                     contentDescription = stringResource(R.string.chat_send),
-                                    tint = if (canSend) com.jarves.mh.ui.theme.ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    tint = if (canSend) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
@@ -7363,7 +7350,7 @@ private fun MessageBubble(message: ChatMessage, onRunInTerminal: (String) -> Uni
                 .then(
                     if (message.fromUser) {
                         Modifier.background(
-                            Brush.horizontalGradient(listOf(ShellPink, ShellPurple)),
+                            Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)),
                             RoundedCornerShape(18.dp),
                         )
                     } else {
@@ -7378,7 +7365,7 @@ private fun MessageBubble(message: ChatMessage, onRunInTerminal: (String) -> Uni
                             text = message.text,
                             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
                             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {
                         MarkdownText(
@@ -7795,7 +7782,7 @@ private fun EmptyState(icon: ImageVector, title: String, body: String) {
 private fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
     val size = if (compact) 32.dp else 50.dp
     val cornerRadius = if (compact) 9.dp else 14.dp
-    // The user's own ShellVerseID logo (pink-cyan hexagon, >_ prompt).
+    // The user's own ShellVerseID logo: spiral shell galaxy in sumi-e ink.
     Image(
         painter = painterResource(R.drawable.shellverseid_logo),
         contentDescription = "ShellVerseID",
@@ -7807,52 +7794,40 @@ private fun BrandMark(modifier: Modifier = Modifier, compact: Boolean = false) {
 }
 
 @Composable
-private fun GalaxyToggleChip(enabled: Boolean, onToggle: () -> Unit) {
+private fun ThemeToggleChip(themeMode: AppThemeMode, onToggle: () -> Unit) {
+    val isDark = when (themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
     val description = stringResource(
-        if (enabled) R.string.galaxy_shortcut_on_desc else R.string.galaxy_shortcut_off_desc,
+        if (isDark) R.string.theme_chip_to_light_desc else R.string.theme_chip_to_dark_desc,
     )
-    val contentColor = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .then(
-                if (enabled) {
-                    Modifier.background(ShellGradientBrush)
-                } else {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(50))
-                },
-            )
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(50))
             .semantics {
                 contentDescription = description
                 role = Role.Switch
-                toggleableState = if (enabled) ToggleableState.On else ToggleableState.Off
+                toggleableState = if (isDark) ToggleableState.On else ToggleableState.Off
             }
             .clickable(onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Icon(
-            imageVector = Icons.Default.AutoAwesome,
+            imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
             contentDescription = null,
-            tint = contentColor,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(15.dp),
         )
         Spacer(Modifier.width(5.dp))
         Text(
-            text = stringResource(R.string.galaxy_shortcut_label),
+            text = stringResource(if (isDark) R.string.theme_chip_dark else R.string.theme_chip_light),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = contentColor,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = stringResource(
-                if (enabled) R.string.galaxy_shortcut_state_on else R.string.galaxy_shortcut_state_off,
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = contentColor.copy(alpha = if (enabled) 0.9f else 0.7f),
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
     }

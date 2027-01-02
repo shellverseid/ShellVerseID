@@ -11,17 +11,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// ShellVerseID calm palette: soft plum surfaces with muted pink-cyan accents,
-// easy on the eyes while keeping the launcher logo identity.
-val ShellPink = Color(0xFFE86AA8)
-val ShellPurple = Color(0xFFB79CED)
-val ShellCyan = Color(0xFF4FD2E8)
-val ShellBackground = Color(0xFF000000)
-val ShellSurface = Color(0xFF261D38)
-val ShellSurfaceVariant = Color(0xFF2E2444)
-val ShellOutline = Color(0xFF4E3E6B)
+// ShellVerseID ink palette, taken from the spiral shell logo: sumi-e ink on
+// warm paper. Light is cream paper with ink text; dark is ink black with
+// cream text. No pink/cyan gradients anywhere in the UI.
+val ShellInk = Color(0xFF1A1712)
+val ShellCream = Color(0xFFF3EEE3)
+val ShellPaper = Color(0xFFF7F2E7)
+val ShellInkSurface = Color(0xFF171410)
+val ShellInkSurfaceVariant = Color(0xFF221E18)
 
-// Legacy accent names kept so existing call sites pick up the new palette.
+// Legacy accent names kept so existing call sites pick up the ink palette.
+// They are mid warm grays that stay readable on both paper and ink.
+val ShellPink = Color(0xFF8A7B63)
+val ShellPurple = Color(0xFF6E6252)
+val ShellCyan = Color(0xFF7D7263)
+val ShellBackground = Color(0xFF0D0B09)
+val ShellSurface = ShellInkSurface
+val ShellSurfaceVariant = ShellInkSurfaceVariant
+val ShellOutline = Color(0xFF4A4338)
 val PocketOrange = ShellPink
 val PocketBlue = ShellCyan
 val PocketGreen = ShellCyan
@@ -31,75 +38,71 @@ val PocketSurfaceVariant = ShellSurfaceVariant
 val PocketOutline = ShellOutline
 
 private val DarkColors = darkColorScheme(
-    primary = ShellPink,
-    onPrimary = Color(0xFF2B0016),
-    primaryContainer = Color(0xFF472B4D),
-    onPrimaryContainer = Color(0xFFF0D7E6),
-    secondary = ShellCyan,
-    onSecondary = Color(0xFF00222B),
-    secondaryContainer = Color(0xFF2C3A52),
-    onSecondaryContainer = Color(0xFFD7E6EC),
-    tertiary = ShellPurple,
-    onTertiary = Color(0xFF160A33),
-    background = ShellBackground,
-    onBackground = Color(0xFFECE6F2),
-    surface = ShellSurface,
-    onSurface = Color(0xFFECE6F2),
-    surfaceVariant = ShellSurfaceVariant,
-    onSurfaceVariant = Color(0xFFB7A9C6),
-    // Container tones must be defined explicitly: Material defaults are light
-    // and would make bottom sheets/dialogs render white with light text.
-    surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF44365C),
-    surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF211833),
-    surfaceContainer = Color(0xFF261D38),
-    surfaceContainerHigh = Color(0xFF2E2444),
-    surfaceContainerHighest = Color(0xFF3A2E54),
-    inverseSurface = Color(0xFFECE6F2),
-    inverseOnSurface = Color(0xFF241B33),
-    inversePrimary = Color(0xFFC05C8E),
+    primary = ShellCream,
+    onPrimary = ShellInk,
+    primaryContainer = Color(0xFF332C22),
+    onPrimaryContainer = Color(0xFFF0E7D3),
+    secondary = Color(0xFFCBBFA3),
+    onSecondary = Color(0xFF241E14),
+    secondaryContainer = Color(0xFF2C261D),
+    onSecondaryContainer = Color(0xFFE9DFC9),
+    tertiary = Color(0xFFB7A888),
+    onTertiary = Color(0xFF241E14),
+    background = Color(0xFF0D0B09),
+    onBackground = Color(0xFFF1EADA),
+    surface = ShellInkSurface,
+    onSurface = Color(0xFFF1EADA),
+    surfaceVariant = ShellInkSurfaceVariant,
+    onSurfaceVariant = Color(0xFFB9AE99),
+    surfaceDim = Color(0xFF0D0B09),
+    surfaceBright = Color(0xFF2E2820),
+    surfaceContainerLowest = Color(0xFF0D0B09),
+    surfaceContainerLow = Color(0xFF14110E),
+    surfaceContainer = ShellInkSurface,
+    surfaceContainerHigh = ShellInkSurfaceVariant,
+    surfaceContainerHighest = Color(0xFF2E2820),
+    inverseSurface = ShellCream,
+    inverseOnSurface = ShellInk,
+    inversePrimary = Color(0xFF5C5040),
     outline = ShellOutline,
-    outlineVariant = Color(0xFF44365C),
+    outlineVariant = Color(0xFF332C22),
 )
 
-// Light mode stays in the same galaxy family, just lifted a shade, so the
-// app never falls back to a white/orange look.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFF2A8CC),
-    onPrimary = Color(0xFF2B0016),
-    primaryContainer = Color(0xFF472B4D),
-    onPrimaryContainer = Color(0xFFF0D7E6),
-    secondary = ShellCyan,
-    onSecondary = Color(0xFF00222B),
-    secondaryContainer = Color(0xFF2C3A52),
-    onSecondaryContainer = Color(0xFFD7E6EC),
-    tertiary = ShellPurple,
-    onTertiary = Color(0xFF160A33),
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFECE6F2),
-    surface = Color(0xFF2E2444),
-    onSurface = Color(0xFFECE6F2),
-    surfaceVariant = Color(0xFF3A2E54),
-    onSurfaceVariant = Color(0xFFC9BCD8),
-    surfaceDim = Color(0xFF000000),
-    surfaceBright = Color(0xFF55466E),
-    surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF261D38),
-    surfaceContainer = Color(0xFF2E2444),
-    surfaceContainerHigh = Color(0xFF3A2E54),
-    surfaceContainerHighest = Color(0xFF463861),
-    inverseSurface = Color(0xFFECE6F2),
-    inverseOnSurface = Color(0xFF241B33),
-    inversePrimary = Color(0xFFC05C8E),
-    outline = Color(0xFF65538A),
-    outlineVariant = Color(0xFF4E3E6B),
+    primary = ShellInk,
+    onPrimary = ShellCream,
+    primaryContainer = Color(0xFFE7DCC4),
+    onPrimaryContainer = Color(0xFF2A2318),
+    secondary = Color(0xFF5C5040),
+    onSecondary = ShellCream,
+    secondaryContainer = Color(0xFFEDE4D0),
+    onSecondaryContainer = Color(0xFF332C22),
+    tertiary = Color(0xFF6E6252),
+    onTertiary = ShellCream,
+    background = ShellPaper,
+    onBackground = ShellInk,
+    surface = Color(0xFFFCF8EF),
+    onSurface = ShellInk,
+    surfaceVariant = Color(0xFFF0E8D8),
+    onSurfaceVariant = Color(0xFF5F5546),
+    surfaceDim = Color(0xFFEDE4D0),
+    surfaceBright = Color(0xFFFCF8EF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAF5EA),
+    surfaceContainer = Color(0xFFFCF8EF),
+    surfaceContainerHigh = Color(0xFFF3ECDC),
+    surfaceContainerHighest = Color(0xFFEDE4D0),
+    inverseSurface = ShellInk,
+    inverseOnSurface = ShellCream,
+    inversePrimary = Color(0xFFCBBFA3),
+    outline = Color(0xFFA2937A),
+    outlineVariant = Color(0xFFD8CCB2),
 )
 
 enum class AppThemeMode { SYSTEM, DARK, LIGHT }
 
 @Composable
-fun PocketTheme(themeMode: AppThemeMode = AppThemeMode.SYSTEM, content: @Composable () -> Unit) {
+fun PocketTheme(themeMode: AppThemeMode = AppThemeMode.DARK, content: @Composable () -> Unit) {
     val isDark = when (themeMode) {
         AppThemeMode.DARK -> true
         AppThemeMode.LIGHT -> false
@@ -111,9 +114,8 @@ fun PocketTheme(themeMode: AppThemeMode = AppThemeMode.SYSTEM, content: @Composa
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val insetsController = WindowCompat.getInsetsController(window, view)
-            // Both schemes are dark galaxy, so system bars always use light icons.
-            insetsController.isAppearanceLightStatusBars = false
-            insetsController.isAppearanceLightNavigationBars = false
+            insetsController.isAppearanceLightStatusBars = !isDark
+            insetsController.isAppearanceLightNavigationBars = !isDark
         }
     }
 

@@ -57,7 +57,6 @@ import com.jarves.mh.runtime.AgentMemoryStore
 import com.jarves.mh.runtime.MemoryEntry
 import com.jarves.mh.runtime.MemoryScope
 import com.jarves.mh.runtime.looksLikeCredential
-import com.jarves.mh.ui.theme.galaxyScaffoldColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,7 +110,7 @@ internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.memory_title), fontWeight = FontWeight.Bold) },
@@ -125,7 +124,7 @@ internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.memory_add))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->

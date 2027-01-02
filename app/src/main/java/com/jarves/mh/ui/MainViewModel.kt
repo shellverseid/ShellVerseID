@@ -378,7 +378,6 @@ data class AppUiState(
     val provider: ProviderProfile = ProviderProfile(ProviderKind.NVIDIA_NIM),
     val activeApiKeyName: String? = null,
     val themeMode: com.jarves.mh.ui.theme.AppThemeMode = com.jarves.mh.ui.theme.AppThemeMode.DARK,
-    val galaxyBackgroundEnabled: Boolean = true,
     val languageCode: String = "system",
     val apiPingStatus: ApiPingStatus = ApiPingStatus.IDLE,
     val apiPingMessage: String? = null,
@@ -661,7 +660,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             themeMode = runCatching { com.jarves.mh.ui.theme.AppThemeMode.valueOf(preferences.themeMode.uppercase()) }
                 .getOrDefault(com.jarves.mh.ui.theme.AppThemeMode.DARK),
             languageCode = preferences.languageCode,
-            galaxyBackgroundEnabled = preferences.galaxyBackgroundEnabled,
             projects = preferences.loadProjects(),
             githubAuthStatus = GitHubAuthStatus.DISCONNECTED,
             githubLogin = preferences.githubLogin.takeIf(String::isNotBlank),
@@ -2295,9 +2293,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(themeMode = mode) }
     }
 
-    fun setGalaxyBackgroundEnabled(enabled: Boolean) {
-        preferences.galaxyBackgroundEnabled = enabled
-        _state.update { it.copy(galaxyBackgroundEnabled = enabled) }
     }
 
     /** Chip tap: Cepat -> Seimbang -> Mendalam, applies from the next message. */

@@ -95,7 +95,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private const val CATALOG_BATCH_SIZE = 20
 
@@ -319,15 +318,15 @@ internal fun SkillsScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
             TabRow(
                 selectedTabIndex = if (discover) 0 else 1,
-                containerColor = galaxyScaffoldColor(),
+                containerColor = MaterialTheme.colorScheme.background,
             ) {
                 Tab(
                     selected = discover,

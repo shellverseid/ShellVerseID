@@ -132,9 +132,8 @@ import com.jarves.mh.ui.theme.PocketBlue
 import com.jarves.mh.ui.theme.PocketOrange
 import com.jarves.mh.ui.theme.GradientButton
 import com.jarves.mh.ui.theme.ShellGradientBrush
-import com.jarves.mh.ui.theme.ShellOnGradient
+import MaterialTheme.colorScheme.onPrimary
 import kotlinx.coroutines.launch
-import com.jarves.mh.ui.theme.galaxyScaffoldColor
 
 private data class KeyConnectionStatus(
     val message: String,
@@ -858,7 +857,7 @@ fun AgentScreen(
     }
 
     Scaffold(
-        containerColor = galaxyScaffoldColor(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 modifier = Modifier.padding(top = 4.dp),
@@ -929,7 +928,7 @@ fun AgentScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = galaxyScaffoldColor()),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -1002,14 +1001,14 @@ fun AgentScreen(
                                                 tabIcon,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(14.dp),
-                                                tint = if (isSelected) ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                             Spacer(Modifier.width(4.dp))
                                             Text(
                                                 shortTitle,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 11.sp,
-                                                color = if (isSelected) ShellOnGradient else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,

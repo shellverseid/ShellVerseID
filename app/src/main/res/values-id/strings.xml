@@ -43,13 +43,6 @@
 
     <!-- Theme Modes -->
     <string name="theme_dark">Gelap</string>
-    <string name="settings_galaxy_background">Background galaxy</string>
-    <string name="settings_galaxy_background_desc">Nebula dan bintang redup di semua layar. Mati jadi background polos.</string>
-    <string name="galaxy_shortcut_label">Galaxy</string>
-    <string name="galaxy_shortcut_state_on">ON</string>
-    <string name="galaxy_shortcut_state_off">OFF</string>
-    <string name="galaxy_shortcut_on_desc">Background galaxy menyala. Ketuk untuk mematikan.</string>
-    <string name="galaxy_shortcut_off_desc">Background galaxy mati. Ketuk untuk menyalakan.</string>
     <string name="theme_light">Terang</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_dark_subtitle">Tema gelap</string>
@@ -198,6 +191,10 @@
     <string name="runtime_msg_installing_generic">Menginstal %1$s</string>
     <!-- Provider onboarding -->
     <string name="theme_toggle">Ganti tema</string>
+    <string name="theme_chip_dark">Gelap</string>
+    <string name="theme_chip_light">Terang</string>
+    <string name="theme_chip_to_light_desc">Mode gelap aktif. Ketuk untuk mode terang.</string>
+    <string name="theme_chip_to_dark_desc">Mode terang aktif. Ketuk untuk mode gelap.</string>
     <string name="provider_setup_settings_title">Provider AI &amp; Pengaturan</string>
     <string name="provider_device_title">Ponselmu adalah workspace-nya</string>
     <string name="provider_device_desc">ShellVerseID memeriksa kompatibilitas sebelum mengunduh runtime Linux privat.</string>
