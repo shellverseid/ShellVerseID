@@ -36,7 +36,7 @@ internal class AgentSkillSession private constructor(
                 "user, \"project\" for this project). Never save API keys, passwords, or " +
                 "tokens. Search memory before assuming a preference from earlier " +
                 "conversations."
-            val summary = runCatching { memoryServer.summaryForPrompt() }.getOrDefault("")
+            val summary = runCatching { memoryServer?.summaryForPrompt() }.getOrDefault(null).orEmpty()
             if (summary.isNotBlank()) {
                 result += "\n\nSaved long-term memory (global and this project; ignore " +
                     "anything already covered in this conversation):\n" + summary
