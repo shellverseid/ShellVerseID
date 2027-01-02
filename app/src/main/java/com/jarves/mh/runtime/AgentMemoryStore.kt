@@ -139,6 +139,45 @@ internal class AgentMemoryStore(private val file: File) {
     }
 }
 
+internal data class ExplicitMemoryRequest(val text: String, val scope: MemoryScope)
+
+private val explicitMemoryPattern = Regex(
+    """(?is)^\s*(?:tolong\s+|please\s+)?(?:ingat|inget|catat|simpan|remember|note|save)(?:\s+(?:ya|bro|dong|ini|this|that))?\s*(?:[:,-]\s*|\s+)(.+)$""",
+)
+
+/**
+ * Deterministic safety net for explicit "remember this" requests.
+ *
+ * Models sometimes acknowledge such a request without calling memory_save.
+ * Only a clear imperative at the start of the message is captured, so
+ * questions like "do you remember ...?" and ordinary statements are left
+ * to the agent's judgement. The captured text is the user's own wording
+ * after the imperative; credential validation still runs in the store.
+ */
+internal fun parseExplicitMemoryRequest(request: String): ExplicitMemoryRequest? {
+    val trimmed = request.trim()
+    if (trimmed.endsWith("?")) return null
+    val match = explicitMemoryPattern.matchEntire(trimmed) ?: return null
+    var text = match.groupValues[1].trim()
+        .removePrefix("bahwa ").removePrefix("that ")
+        .trim().trimEnd('.', '!')
+    // "simpan ini: <isi>" / "catat ini, <isi>" leave a leading marker behind.
+    text = text.replace(Regex("""(?i)^(?:ini|this)\s*[:,.-]?\s+"""), "").trim()
+    if (text.length < 8 || text.length > AgentMemoryStore.MAX_TEXT_CHARS) return null
+    if (looksLikeCredential(text)) return null
+    val lower = text.lowercase()
+    val scope = when {
+        listOf("di proyek ini", "proyek ini", "this project").any { it in lower } ->
+            MemoryScope.PROJECT
+        listOf(
+            "semua proyek", "global", "selalu", "jangan pernah", "gua suka",
+            "saya suka", "aku suka", "prefer", "always", "never",
+        ).any { it in lower } -> MemoryScope.GLOBAL
+        else -> MemoryScope.PROJECT
+    }
+    return ExplicitMemoryRequest(text.replaceFirstChar { it.uppercaseChar() }, scope)
+}
+
 internal fun encodeMemories(entries: List<MemoryEntry>): String = JSONArray(entries.map {
     JSONObject()
         .put("id", it.id)

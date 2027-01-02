@@ -120,6 +120,45 @@ class AgentMemoryStoreTest {
     }
 
     @Test
+    fun explicitRememberRequestsAreCaptured() {
+        // The exact phrasing from the phone test that the model acknowledged
+        // without calling memory_save.
+        val captured = parseExplicitMemoryRequest(
+            "inget bro selalu jawab singkat langsung pada intinya",
+        )
+        assertEquals(
+            ExplicitMemoryRequest(
+                "Selalu jawab singkat langsung pada intinya", MemoryScope.GLOBAL,
+            ),
+            captured,
+        )
+        assertEquals(
+            MemoryScope.PROJECT,
+            parseExplicitMemoryRequest("catat: build memakai palet warna lembut")?.scope,
+        )
+        assertEquals(
+            "Deploy memakai branch main",
+            parseExplicitMemoryRequest("simpan ini: deploy memakai branch main")?.text,
+        )
+        assertEquals(
+            MemoryScope.GLOBAL,
+            parseExplicitMemoryRequest("remember that I prefer short answers")?.scope,
+        )
+    }
+
+    @Test
+    fun nonExplicitMessagesAreNotCaptured() {
+        assertEquals(null, parseExplicitMemoryRequest("kamu ingat proyek kemarin?"))
+        assertEquals(null, parseExplicitMemoryRequest("ingat nggak warna favorit gua?"))
+        assertEquals(null, parseExplicitMemoryRequest("tolong perbaiki bug login ini"))
+        assertEquals(null, parseExplicitMemoryRequest("ingat ya"))
+        assertEquals(
+            null,
+            parseExplicitMemoryRequest("catat api_key = abcdef123456"),
+        )
+    }
+
+    @Test
     fun encodeDecodeRoundTrips() {
         val entries = listOf(
             MemoryEntry("id-1", MemoryScope.GLOBAL, "", "Global fact.", 10, 20, "user"),

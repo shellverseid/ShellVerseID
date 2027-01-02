@@ -29,13 +29,26 @@ internal class AgentSkillSession private constructor(
                 "over broad ones to save tokens."
         }
         if (memoryServer != null) {
+            // Explicit "remember this" requests are stored by the app itself
+            // before the agent runs, so they survive a model that only
+            // acknowledges without calling memory_save.
+            val captured = runCatching { memoryServer.captureExplicitRequest(request) }
+                .getOrNull()
             result += "\n\nLong-term memory is available through the shellverse_memory MCP " +
                 "tools (memory_save, memory_search, memory_list, memory_update, " +
                 "memory_delete). When the user states a durable preference, fact, or " +
-                "decision, save it with memory_save (scope \"global\" for facts about the " +
-                "user, \"project\" for this project). Never save API keys, passwords, or " +
-                "tokens. Search memory before assuming a preference from earlier " +
-                "conversations."
+                "decision, you MUST save it with memory_save (scope \"global\" for facts " +
+                "about the user, \"project\" for this project) BEFORE answering. When " +
+                "the user explicitly asks you to remember, note, or save something " +
+                "(for example \"ingat\", \"catat\", \"simpan\"), calling memory_save is " +
+                "mandatory, and you may only say it is saved after the tool succeeds. " +
+                "Never save API keys, passwords, or tokens. Search memory before " +
+                "assuming a preference from earlier conversations."
+            if (captured != null) {
+                result += "\n\nThe app has already stored this explicit memory request " +
+                    "in ${captured.scope.name.lowercase()} memory: \"${captured.text}\". " +
+                    "Do not save it again; briefly confirm to the user that it is saved."
+            }
             val summary = runCatching { memoryServer?.summaryForPrompt() }.getOrDefault(null).orEmpty()
             if (summary.isNotBlank()) {
                 result += "\n\nSaved long-term memory (global and this project; ignore " +

@@ -41,6 +41,19 @@ internal class MemoryToolServer(
     /** Digest injected into the conversation so a new session starts informed. */
     fun summaryForPrompt(): String = store.summaryForPrompt(projectId)
 
+    /**
+     * Safety net: an explicit "remember this" request is stored by the app
+     * itself, so it lands even when the model forgets to call memory_save.
+     * Returns the stored entry, or null when the message is not an explicit
+     * request. Deduplication in the store makes repeats harmless.
+     */
+    fun captureExplicitRequest(request: String): MemoryEntry? {
+        val parsed = parseExplicitMemoryRequest(request) ?: return null
+        return runCatching {
+            store.add(parsed.scope, projectId, parsed.text, source = "user")
+        }.getOrNull()
+    }
+
     override fun close() {
         running.set(false)
         runCatching { server.close() }

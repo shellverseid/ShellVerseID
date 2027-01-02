@@ -9,7 +9,7 @@ const bridgeToken = process.env.MH_MEMORY_TOKEN;
 const tools = [
   {
     name: 'memory_save',
-    description: 'Save one durable fact, preference, or decision to long-term memory so future conversations remember it. Save things like user preferences, project decisions, and stable facts. Never save API keys, passwords, tokens, or other credentials; they are refused. Keep each memory short and self-contained.',
+    description: 'MANDATORY when the user asks you to remember, note, or save something, and whenever they state a durable preference, fact, or decision: call this BEFORE answering, and only claim it is saved after this tool succeeds. Save one durable fact, preference, or decision to long-term memory so future conversations remember it. Save things like user preferences, project decisions, and stable facts. Never save API keys, passwords, tokens, or other credentials; they are refused. Keep each memory short and self-contained.',
     inputSchema: {
       type: 'object',
       properties: {
