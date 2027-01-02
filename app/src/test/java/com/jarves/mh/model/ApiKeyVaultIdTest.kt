@@ -7,9 +7,9 @@ import org.junit.Test
 class ApiKeyVaultIdTest {
     @Test
     fun customKeyScopeChangesWithBaseUrl() {
-        val inferway = apiKeyVaultId(ProviderKind.CUSTOM, "https://api.inferway.example/v1")
+        val customA = apiKeyVaultId(ProviderKind.CUSTOM, "https://api.example-a.test/v1")
         val gemini = apiKeyVaultId(ProviderKind.CUSTOM, "https://generativelanguage.googleapis.com/v1beta/openai")
-        assertNotEquals(inferway, gemini)
+        assertNotEquals(customA, gemini)
     }
 
     @Test

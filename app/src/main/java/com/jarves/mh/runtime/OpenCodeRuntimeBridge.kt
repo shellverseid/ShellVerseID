@@ -616,7 +616,7 @@ internal fun openCodeRouteForProfile(profile: ProviderProfile): OpenCodeRoute {
                     else -> "https://openrouter.ai/api/v1"
                 },
             )
-        ProviderKind.NVIDIA_NIM, ProviderKind.GEMINI, ProviderKind.INFERWAY, ProviderKind.GROQ, ProviderKind.KILO, ProviderKind.ZAI ->
+        ProviderKind.NVIDIA_NIM, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.KILO, ProviderKind.ZAI ->
             OpenCodeRoute("@opencode/ai/providers/openai-compatible", base)
         ProviderKind.OPENCODE_ZEN ->
             OpenCodeRoute("@opencode/ai/providers/openai-compatible/responses", base)

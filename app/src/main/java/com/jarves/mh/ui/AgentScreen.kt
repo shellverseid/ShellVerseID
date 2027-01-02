@@ -2912,9 +2912,6 @@ private fun defaultModelsForProvider(kind: ProviderKind, context: android.conten
     ProviderKind.GEMINI -> listOf(
         DiscoveredModel(ProviderKind.GEMINI.defaultModel, "Gemini 3.1 Flash-Lite", isFree = true),
     )
-    ProviderKind.INFERWAY -> listOf(
-        DiscoveredModel(ProviderKind.INFERWAY.defaultModel, "Qwen4 35B A3B Uncensored", isFree = true),
-    )
     ProviderKind.KILO -> listOf(
         DiscoveredModel(ProviderKind.KILO.defaultModel, "Kilo Auto (Free)", isFree = true),
         DiscoveredModel("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning", isFree = true),

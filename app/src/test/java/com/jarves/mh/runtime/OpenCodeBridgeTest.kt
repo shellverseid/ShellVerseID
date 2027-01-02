@@ -36,7 +36,6 @@ class OpenCodeBridgeTest {
                 ProviderKind.KILO,
                 ProviderKind.LLM_ROUTER,
                 ProviderKind.ZAI,
-                ProviderKind.INFERWAY,
                 ProviderKind.GROQ,
                 ProviderKind.CUSTOM,
             ),

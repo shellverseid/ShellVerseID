@@ -409,9 +409,7 @@
     <string name="agent_title_opencode">OpenCode</string>
     <string name="agent_subtitle_opencode">Agen coding open-source · dukungan provider luas</string>
     <string name="provider_title_gemini">Google Gemini</string>
-    <string name="provider_title_inferway">Inferway</string>
     <string name="provider_subtitle_gemini">Kuota gratis harian, Flash-Lite</string>
-    <string name="provider_subtitle_inferway">Model uncensored gratis</string>
     <string name="provider_subtitle_custom">Endpoint sendiri, protokol apa pun</string>
     <string name="provider_title_groq">Groq</string>
     <string name="provider_subtitle_groq">Gratis dan sangat cepat, limit kecil</string>

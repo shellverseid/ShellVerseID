@@ -60,15 +60,6 @@ enum class ProviderKind(
         fixedBaseUrl = true,
         fixedProtocol = true,
     ),
-    INFERWAY(
-        "Inferway",
-        "Free uncensored models",
-        ProviderProtocol.OPENAI_CHAT,
-        "https://api.inferway.ai/v1",
-        "qwen/qwen4-35b-a3b-uncensored",
-        fixedBaseUrl = true,
-        fixedProtocol = true,
-    ),
     GROQ(
         "Groq",
         "Free and very fast, small limits",
@@ -252,7 +243,6 @@ val FREE_PROVIDERS: List<ProviderKind> = listOf(
     ProviderKind.KILO,
     ProviderKind.LLM_ROUTER,
     ProviderKind.ZAI,
-    ProviderKind.INFERWAY,
     ProviderKind.GROQ,
     ProviderKind.CUSTOM,
 )
@@ -268,7 +258,6 @@ val DSH_PROTOCOL_PROVIDERS: Set<ProviderKind> = setOf(
     ProviderKind.OPENCODE_ZEN,
     ProviderKind.NVIDIA_NIM,
     ProviderKind.GEMINI,
-    ProviderKind.INFERWAY,
     ProviderKind.GROQ,
     ProviderKind.CUSTOM,
 )
@@ -276,7 +265,7 @@ val DSH_PROTOCOL_PROVIDERS: Set<ProviderKind> = setOf(
 fun defaultDshApiForProvider(kind: ProviderKind): String = when (kind) {
     ProviderKind.OPENCODE_ZEN -> "openai-responses"
     ProviderKind.OPENCODE_GO -> "anthropic-messages"
-    ProviderKind.NVIDIA_NIM, ProviderKind.GEMINI, ProviderKind.INFERWAY, ProviderKind.GROQ, ProviderKind.KILO, ProviderKind.ZAI -> "openai-completions"
+    ProviderKind.NVIDIA_NIM, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.KILO, ProviderKind.ZAI -> "openai-completions"
     else -> "anthropic-messages"
 }
 

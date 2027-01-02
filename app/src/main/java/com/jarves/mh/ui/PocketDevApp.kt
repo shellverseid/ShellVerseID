@@ -3450,7 +3450,6 @@ private fun providerTitleResource(provider: ProviderKind): Int = when (provider)
     ProviderKind.OPENCODE_GO -> R.string.provider_title_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_title_nvidia
     ProviderKind.GEMINI -> R.string.provider_title_gemini
-    ProviderKind.INFERWAY -> R.string.provider_title_inferway
     ProviderKind.GROQ -> R.string.provider_title_groq
     ProviderKind.KILO -> R.string.provider_title_kilo
     ProviderKind.ZAI -> R.string.provider_title_zai
@@ -3468,7 +3467,6 @@ private fun providerSubtitleResource(provider: ProviderKind): Int = when (provid
     ProviderKind.OPENCODE_GO -> R.string.provider_subtitle_opencode_go
     ProviderKind.NVIDIA_NIM -> R.string.provider_subtitle_nvidia
     ProviderKind.GEMINI -> R.string.provider_subtitle_gemini
-    ProviderKind.INFERWAY -> R.string.provider_subtitle_inferway
     ProviderKind.GROQ -> R.string.provider_subtitle_groq
     ProviderKind.KILO -> R.string.provider_subtitle_kilo
     ProviderKind.ZAI -> R.string.provider_subtitle_zai
@@ -3491,7 +3489,6 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_GO -> Color(0xFF0EA5E9)
         ProviderKind.NVIDIA_NIM -> Color(0xFF76B900)
         ProviderKind.GEMINI -> Color(0xFF4285F4)
-        ProviderKind.INFERWAY -> Color(0xFFE879F9)
         ProviderKind.GROQ -> Color(0xFFF55036)
         ProviderKind.KILO -> Color(0xFF22C55E)
         ProviderKind.ZAI -> Color(0xFF3859FF)
@@ -3507,7 +3504,6 @@ private fun ProviderChoiceRow(
         ProviderKind.OPENCODE_GO -> "GO"
         ProviderKind.NVIDIA_NIM -> "NV"
         ProviderKind.GEMINI -> "G"
-        ProviderKind.INFERWAY -> "IN"
         ProviderKind.GROQ -> "GQ"
         ProviderKind.KILO -> "KG"
         ProviderKind.ZAI -> "Z"

@@ -965,12 +965,6 @@ internal object DshRouteMapper {
                 defaultModel = model,
                 custom = DshCustomRoute("openai-completions", profile.resolvedBaseUrl),
             )
-            ProviderKind.INFERWAY -> DshRoute(
-                name = "inferway",
-                keyEnv = DshRuntimeBridge.FALLBACK_KEY_ENV,
-                defaultModel = model,
-                custom = DshCustomRoute("openai-completions", profile.resolvedBaseUrl),
-            )
             ProviderKind.GROQ -> DshRoute(
                 name = "groq",
                 keyEnv = DshRuntimeBridge.FALLBACK_KEY_ENV,

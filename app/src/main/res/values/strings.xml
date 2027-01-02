@@ -409,9 +409,7 @@
     <string name="diagnostics_cache_busy">Wait for active work to finish before clearing output</string>
     <string name="diagnostics_cache_cleared">Disposable runtime output cleared</string>
     <string name="provider_title_gemini">Google Gemini</string>
-    <string name="provider_title_inferway">Inferway</string>
     <string name="provider_subtitle_gemini">Free daily quota, Flash-Lite</string>
-    <string name="provider_subtitle_inferway">Free uncensored models</string>
     <string name="provider_subtitle_custom">Your own endpoint, any protocol</string>
     <string name="provider_title_groq">Groq</string>
     <string name="provider_subtitle_groq">Free and very fast, small limits</string>
