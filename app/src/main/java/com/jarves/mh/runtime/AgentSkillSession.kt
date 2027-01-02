@@ -28,11 +28,12 @@ internal class AgentSkillSession private constructor(
                 "to interact with the page. Page text is truncated; prefer targeted pages " +
                 "over broad ones to save tokens."
         }
-        if (memoryServer != null) {
+        val memory = memoryServer
+        if (memory != null) {
             // Explicit "remember this" requests are stored by the app itself
             // before the agent runs, so they survive a model that only
             // acknowledges without calling memory_save.
-            val captured = runCatching { memoryServer.captureExplicitRequest(request) }
+            val captured = runCatching { memory.captureExplicitRequest(request) }
                 .getOrNull()
             result += "\n\nLong-term memory is available through the shellverse_memory MCP " +
                 "tools (memory_save, memory_search, memory_list, memory_update, " +
@@ -49,7 +50,7 @@ internal class AgentSkillSession private constructor(
                     "in ${captured.scope.name.lowercase()} memory: \"${captured.text}\". " +
                     "Do not save it again; briefly confirm to the user that it is saved."
             }
-            val summary = runCatching { memoryServer?.summaryForPrompt() }.getOrDefault(null).orEmpty()
+            val summary = runCatching { memory.summaryForPrompt() }.getOrDefault(null).orEmpty()
             if (summary.isNotBlank()) {
                 result += "\n\nSaved long-term memory (global and this project; ignore " +
                     "anything already covered in this conversation):\n" + summary
