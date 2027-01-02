@@ -24,9 +24,9 @@ import org.json.JSONObject
  * in, and search only sees global plus that project's entries.
  */
 internal class MemoryToolServer(
-    private val appContext: Context,
+    context: Context,
     private val projectId: String?,
-    private val store: AgentMemoryStore = AgentMemoryStore(appContext),
+    private val store: AgentMemoryStore = AgentMemoryStore(context),
 ) : AutoCloseable {
     private val running = AtomicBoolean(true)
     private val server = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
@@ -145,43 +145,8 @@ internal class MemoryToolServer(
             val visible = store.visible(projectId).any { it.id == id }
             JSONObject().put("deleted", visible && store.delete(id))
         }
-        "reminder_set" -> {
-            val reminders = ReminderStore(appContext)
-            val trigger = parseReminderTime(
-                request.optString("at"),
-                request.optLong("in_minutes"),
-                System.currentTimeMillis(),
-            )
-            val repeat = when (request.optString("repeat").lowercase()) {
-                "daily" -> ReminderRepeat.DAILY
-                "weekly" -> ReminderRepeat.WEEKLY
-                else -> ReminderRepeat.NONE
-            }
-            val reminder = reminders.add(
-                request.optString("text"), trigger, repeat, projectId.orEmpty(),
-            )
-            val exact = ReminderScheduler.schedule(appContext, reminder)
-            JSONObject()
-                .put("reminder", reminder.toJson())
-                .put("exact", exact)
-        }
-        "reminder_list" -> JSONObject().put(
-            "reminders",
-            JSONArray(ReminderStore(appContext).list().map { it.toJson() }),
-        )
-        "reminder_cancel" -> {
-            val id = request.optString("id")
-            ReminderScheduler.cancel(appContext, id)
-            JSONObject().put("deleted", ReminderStore(appContext).delete(id))
-        }
         else -> JSONObject().put("error", "Unknown memory action: $action")
     }
-
-    private fun Reminder.toJson(): JSONObject = JSONObject()
-        .put("id", id)
-        .put("text", text)
-        .put("at", formatReminderTime(triggerAtMillis))
-        .put("repeat", repeat.name.lowercase())
 
     private fun MemoryEntry.toJson(): JSONObject = JSONObject()
         .put("id", id)

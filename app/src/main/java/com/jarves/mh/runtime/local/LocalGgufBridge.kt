@@ -10,11 +10,6 @@ import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
 import com.jarves.mh.runtime.AgentMemoryStore
 import com.jarves.mh.runtime.MemoryScope
-import com.jarves.mh.runtime.ReminderRepeat
-import com.jarves.mh.runtime.ReminderScheduler
-import com.jarves.mh.runtime.ReminderStore
-import com.jarves.mh.runtime.formatReminderTime
-import com.jarves.mh.runtime.parseReminderTime
 import com.jarves.mh.runtime.RuntimeBridge
 import java.io.File
 import java.util.UUID
@@ -168,38 +163,6 @@ class LocalGgufBridge(
                     )
                     "Saved memory: ${entry.text}"
                 }.getOrElse { "Could not save memory: ${it.message}" }
-            },
-            reminderSet = { text, at, inMinutes, repeat ->
-                runCatching {
-                    val trigger = parseReminderTime(at, inMinutes, System.currentTimeMillis())
-                    val reminder = ReminderStore(appContext).add(
-                        text,
-                        trigger,
-                        when (repeat) {
-                            "daily" -> ReminderRepeat.DAILY
-                            "weekly" -> ReminderRepeat.WEEKLY
-                            else -> ReminderRepeat.NONE
-                        },
-                        projectId,
-                    )
-                    val exact = ReminderScheduler.schedule(appContext, reminder)
-                    "Reminder set for ${formatReminderTime(reminder.triggerAtMillis)}: " +
-                        reminder.text +
-                        if (exact) "" else " (Android may deliver it a few minutes late.)"
-                }.getOrElse { "Could not set reminder: ${it.message}" }
-            },
-            reminderList = {
-                val reminders = ReminderStore(appContext).list()
-                if (reminders.isEmpty()) "No upcoming reminders."
-                else reminders.joinToString("\n") {
-                    "- ${formatReminderTime(it.triggerAtMillis)} (${it.repeat.name.lowercase()}) " +
-                        "${it.text} (id: ${it.id})"
-                }
-            },
-            reminderCancel = { id ->
-                ReminderScheduler.cancel(appContext, id)
-                if (ReminderStore(appContext).delete(id)) "Reminder cancelled."
-                else "No reminder with that id."
             },
         )
         val toolSystemPrompt = listOfNotNull(
@@ -457,10 +420,7 @@ class LocalGgufBridge(
                 "{\"name\": \"read_file\", \"arguments\": {\"path\": \"README.md\"}}. " +
                 "Available tools: list_files (arguments: path, optional), " +
                 "read_file (path), search_text (query, path optional), " +
-                "memory_search (query), memory_save (text, scope: global or project), " +
-                "reminder_set (text, at as ISO local time like 2027-01-03T07:00 or in_minutes, " +
-                "repeat: none/daily/weekly), reminder_list, reminder_cancel (id). " +
-                "When the user asks to be reminded at a time, you MUST call reminder_set. " +
+                "memory_search (query), memory_save (text, scope: global or project). " +
                 "Never save API keys, tokens, or passwords to memory. " +
                 "After a tool result arrives, answer the user or call one more tool. " +
                 "For ordinary questions that need no project data, answer directly without tools."
