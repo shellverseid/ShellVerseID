@@ -4,7 +4,9 @@
 
   # ShellVerse
 
-  Workspace pengembangan berbasis AI agent untuk Android.
+  **Bangun dari ponselmu, ditemani agent yang mengingat.**
+
+  Ngobrol, browsing, coding, membuat proyekmu.
 
   [![Android 9+](https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#persyaratan)
   [![ARM64](https://img.shields.io/badge/CPU-ARM64-00E5FF?style=flat-square)](#persyaratan)
