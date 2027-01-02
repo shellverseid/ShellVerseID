@@ -112,6 +112,8 @@ import androidx.annotation.StringRes
 import com.jarves.mh.R
 import com.jarves.mh.data.ApiKeyInfo
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.AgentMode
+import com.jarves.mh.model.LightSource
 import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
 import com.jarves.mh.model.DSH_PROTOCOL_PROVIDERS
 import com.jarves.mh.model.ProviderKind
@@ -256,6 +258,12 @@ fun AgentScreen(
     onSetLocalGgufMaxTokens: (Int) -> Unit = {},
     onSaveHermes: (String, String, String) -> Unit = { _, _, _ -> },
     onTestHermes: (String, String, String) -> Unit = { _, _, _ -> },
+    onSelectAgentMode: (AgentMode) -> Unit = {},
+    onSelectLightSource: (LightSource) -> Unit = {},
+    onSelectLightModel: (String) -> Unit = {},
+    onRefreshLightCatalog: () -> Unit = {},
+    onSetLightHandoffAuto: (Boolean) -> Unit = {},
+    onSelectHandoffAgent: (AgentKind) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -942,6 +950,84 @@ fun AgentScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // ── 0. Two top-level modes: Agen Ringan vs Agen Khusus ──
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(
+                                AgentMode.LIGHT to R.string.light_mode_light,
+                                AgentMode.SPECIAL to R.string.light_mode_special,
+                            ).forEach { (mode, labelRes) ->
+                                val isSelected = state.agentMode == mode
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.background(ShellGradientBrush, RoundedCornerShape(12.dp))
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .clickable(enabled = !state.isRunning) { onSelectAgentMode(mode) },
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            stringResource(labelRes),
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(
+                            if (state.agentMode == AgentMode.LIGHT) {
+                                R.string.light_mode_light_desc
+                            } else {
+                                R.string.light_mode_special_desc
+                            },
+                        ),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (state.agentMode == AgentMode.LIGHT) {
+                item {
+                    LightAgentCard(
+                        state = state,
+                        onSelectSource = onSelectLightSource,
+                        onSelectModel = onSelectLightModel,
+                        onRefreshCatalog = onRefreshLightCatalog,
+                        onSetHandoffAuto = onSetLightHandoffAuto,
+                        onSelectHandoffAgent = onSelectHandoffAgent,
+                    )
+                }
+            } else {
             // ── 1. Compact 3-Way Segmented Engine Selector ──
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -1374,6 +1460,7 @@ fun AgentScreen(
                         lineHeight = 16.sp,
                     )
                 }
+            }
             }
         }
     }
@@ -2948,3 +3035,303 @@ private fun defaultModelsForProvider(kind: ProviderKind, context: android.conten
     ) else emptyList()
 }
 
+
+/**
+ * Agen Ringan panel: brain source (free Kilo / free Pollinations / own key),
+ * honest free-tier limits, Kilo model picker, and heavy-task hand-off
+ * settings. The special agents stay one mode-switch away, unchanged.
+ */
+@Composable
+private fun LightAgentCard(
+    state: AppUiState,
+    onSelectSource: (LightSource) -> Unit,
+    onSelectModel: (String) -> Unit,
+    onRefreshCatalog: () -> Unit,
+    onSetHandoffAuto: (Boolean) -> Unit,
+    onSelectHandoffAgent: (AgentKind) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.light_mode_light),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(R.string.light_free_label),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.Default.Bolt,
+                    contentDescription = null,
+                    tint = PocketOrange,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            // Brain source picker.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    LightSource.FREE_KILO to R.string.light_source_kilo,
+                    LightSource.FREE_POLLINATIONS to R.string.light_source_pollinations,
+                    LightSource.OWN_KEY to R.string.light_source_own_key,
+                ).forEach { (source, labelRes) ->
+                    val isSelected = state.lightSource == source
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            PocketOrange.copy(alpha = 0.10f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) {
+                                PocketOrange.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth().clickable { onSelectSource(source) },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(labelRes),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            AgentSelectionDot(selected = isSelected)
+                        }
+                    }
+                }
+            }
+
+            when (state.lightSource) {
+                LightSource.FREE_KILO -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.light_kilo_model),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = onRefreshCatalog,
+                                enabled = !state.lightCatalogLoading,
+                            ) {
+                                if (state.lightCatalogLoading) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        stringResource(R.string.light_refresh_catalog),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            state.lightModel,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (state.lightCatalogLoading) {
+                            Text(
+                                stringResource(R.string.light_catalog_loading),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        state.lightCatalogMessage?.let { message ->
+                            Text(
+                                message,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        state.lightModels.take(30).forEach { model ->
+                            val isSelected = state.lightModel == model.id
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) {
+                                    PocketOrange.copy(alpha = 0.10f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) {
+                                        PocketOrange.copy(alpha = 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                    },
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable { onSelectModel(model.id) },
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            model.displayName,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            model.id,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    AgentSelectionDot(selected = isSelected)
+                                }
+                            }
+                        }
+                    }
+                }
+                LightSource.FREE_POLLINATIONS -> Text(
+                    stringResource(R.string.light_pollinations_note),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LightSource.OWN_KEY -> Text(
+                    stringResource(R.string.light_own_key_note),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (state.lightSource != LightSource.OWN_KEY) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            Icons.Default.PrivacyTip,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = PocketOrange,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.light_free_limits),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            // Heavy-task hand-off.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.light_handoff_title),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
+                Text(
+                    stringResource(R.string.light_handoff_desc),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.light_handoff_target),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SELECTABLE_AGENT_KINDS.forEach { kind ->
+                        val isSelected = state.agentKind == kind
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) {
+                                PocketOrange.copy(alpha = 0.12f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) {
+                                    PocketOrange.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                },
+                            ),
+                            modifier = Modifier.clickable(enabled = !state.isRunning) {
+                                onSelectHandoffAgent(kind)
+                            },
+                        ) {
+                            Text(
+                                kind.title,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.light_handoff_auto),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            stringResource(R.string.light_handoff_auto_desc),
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = state.lightHandoffAuto,
+                        onCheckedChange = onSetHandoffAuto,
+                    )
+                }
+            }
+        }
+    }
+}

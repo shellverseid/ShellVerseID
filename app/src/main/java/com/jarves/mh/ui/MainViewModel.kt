@@ -29,6 +29,8 @@ import com.jarves.mh.data.ApiKeyInfo
 import com.jarves.mh.data.AppPreferences
 import com.jarves.mh.model.ActivityItem
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.AgentMode
+import com.jarves.mh.model.LightSource
 import com.jarves.mh.model.ChangeItem
 import com.jarves.mh.model.ChatMessage
 import com.jarves.mh.model.ChatAttachment
@@ -73,6 +75,10 @@ import com.jarves.mh.runtime.HermesMessages
 import com.jarves.mh.runtime.HermesProtocol
 import com.jarves.mh.runtime.HermesRuntimeBridge
 import com.jarves.mh.runtime.HermesTurnConfig
+import com.jarves.mh.runtime.LightEndpoint
+import com.jarves.mh.runtime.LightProtocol
+import com.jarves.mh.runtime.LightRuntimeBridge
+import com.jarves.mh.runtime.LightTurnConfig
 import com.jarves.mh.runtime.local.LocalGgufBridge
 import com.jarves.mh.runtime.local.LocalGgufPreferences
 import com.jarves.mh.runtime.local.LocalModelStore
@@ -450,6 +456,16 @@ data class AppUiState(
     val devStackBytes: Pair<Long, Long>? = null,
     val devStackBytesPerSecond: Long? = null,
     val agentKind: AgentKind = AgentKind.OPENCODE,
+    /** Top-level mode: native Agen Ringan vs the four Agen Khusus agents. */
+    val agentMode: AgentMode = AgentMode.SPECIAL,
+    /** Brain source for Agen Ringan (free Kilo / free Pollinations / own key). */
+    val lightSource: LightSource = LightSource.FREE_KILO,
+    val lightModel: String = LightProtocol.KILO_DEFAULT_MODEL,
+    val lightModels: List<LightProtocol.CatalogModel> = emptyList(),
+    val lightCatalogLoading: Boolean = false,
+    val lightCatalogMessage: String? = null,
+    /** True: heavy tasks hand off to Agen Khusus without asking first. */
+    val lightHandoffAuto: Boolean = false,
     val primaryAgentKind: AgentKind = AgentKind.OPENCODE,
     val installedAgentVersions: Map<AgentKind, String> = emptyMap(),
     /** Saved model label per CLI agent, shown in the chat agent picker. */
@@ -574,12 +590,90 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ),
         client = hermesClient,
     )
+    private val lightRuntime = LightRuntimeBridge(
+        application,
+        configProvider = { lightTurnConfig() },
+        onHandoff = { summary -> pendingHandoffSummary = summary },
+    )
     private val agentRegistry = AgentRegistry.builtIns(
         opencodeRuntime, claudeRuntime, dshRuntime, antigravityRuntime, localRuntime, hermesRuntime,
         localModelAvailable = { runCatching { localModelStore.listModels().isNotEmpty() }.getOrDefault(false) },
         hermesConfigured = { preferences.hermesBaseUrl.isNotBlank() },
     )
-    private fun activeRuntime(): com.jarves.mh.runtime.RuntimeBridge = agentRegistry.require(_state.value.agentKind).runtime
+    /** Mode of the turn currently running; a hand-off turn runs SPECIAL without flipping the remembered mode. */
+    @Volatile private var activeTurnMode: AgentMode? = null
+    /** Summary registered by the light agent's hand-off tool; consumed when its session ends. */
+    @Volatile private var pendingHandoffSummary: String? = null
+    /** Keyword-detected heavy task waiting on the approval card. */
+    private var pendingKeywordHandoff: PendingKeywordHandoff? = null
+    /** Which engine produced the pending Changes review (light vs special hand-off). */
+    @Volatile private var pendingChangesMode: AgentMode? = null
+
+    private data class PendingKeywordHandoff(
+        val approvalId: String,
+        val project: Project,
+        val prompt: String,
+        val attachments: List<ChatAttachment>,
+        val selectedSkill: String?,
+    )
+
+    private fun runtimeFor(mode: AgentMode): com.jarves.mh.runtime.RuntimeBridge =
+        if (mode == AgentMode.LIGHT) lightRuntime
+        else agentRegistry.require(_state.value.agentKind).runtime
+
+    private fun activeRuntime(): com.jarves.mh.runtime.RuntimeBridge =
+        runtimeFor(activeTurnMode ?: _state.value.agentMode)
+
+    /** Endpoint config for one Agen Ringan turn, from the current source/model/key. */
+    private fun lightTurnConfig(): LightTurnConfig {
+        val current = _state.value
+        val kilo = LightEndpoint(
+            chatUrl = LightProtocol.KILO_BASE_URL + "/chat/completions",
+            model = current.lightModel.ifBlank { LightProtocol.KILO_DEFAULT_MODEL },
+            apiKey = null,
+            label = "Kilo",
+        )
+        val pollinations = LightEndpoint(
+            chatUrl = LightProtocol.POLLINATIONS_CHAT_URL,
+            model = LightProtocol.POLLINATIONS_MODEL,
+            apiKey = null,
+            label = "Pollinations",
+        )
+        val primary = when (current.lightSource) {
+            LightSource.FREE_KILO -> kilo
+            LightSource.FREE_POLLINATIONS -> pollinations
+            LightSource.OWN_KEY -> ownKeyLightEndpoint(current.provider) ?: kilo
+        }
+        return LightTurnConfig(
+            primary = primary,
+            // Only the keyless Kilo route falls back; an own-key failure is the
+            // user's provider to fix, not a reason to silently switch brains.
+            fallback = if (current.lightSource == LightSource.FREE_KILO) pollinations else null,
+            handoffAuto = current.lightHandoffAuto,
+            handoffTargetTitle = current.agentKind.title,
+        )
+    }
+
+    /**
+     * The saved provider profile as an OpenAI chat-completions endpoint, or
+     * null when that provider does not speak that protocol (the UI says so
+     * instead of duplicating provider settings for the light agent).
+     */
+    private fun ownKeyLightEndpoint(profile: ProviderProfile): LightEndpoint? {
+        val protocol = providerProtocolForAgent(profile, AgentKind.OPENCODE)
+        val base = profile.resolvedBaseUrl.trim().trimEnd('/')
+        val chatUrl = when {
+            profile.kind == ProviderKind.LLM_ROUTER -> "$base/v1/chat/completions"
+            protocol == com.jarves.mh.model.ProviderProtocol.OPENAI_CHAT -> "$base/chat/completions"
+            else -> return null
+        }
+        return LightEndpoint(
+            chatUrl = chatUrl,
+            model = profile.model,
+            apiKey = vault.get(profile.apiKeyVaultId),
+            label = profile.kind.title,
+        )
+    }
     private val providerApi = ProviderApiClient(application)
     private fun appUpdater(): AppUpdater = AppUpdater(
         getApplication(),
@@ -643,6 +737,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             backgroundSetupComplete = preferences.backgroundSetupComplete,
             initialLanguageSelected = preferences.initialLanguageSelected,
             agentKind = initialAgentKind,
+            agentMode = AgentMode.fromStored(preferences.agentMode)
+                ?: if (preferences.onboardingComplete) AgentMode.SPECIAL else AgentMode.LIGHT,
+            lightSource = LightSource.fromStored(preferences.lightSource),
+            lightModel = preferences.lightModel,
+            lightHandoffAuto = preferences.lightHandoffAuto,
             primaryAgentKind = initialPrimaryAgentKind,
             provider = preferences.loadProvider(vault, initialAgentKind),
             agentModels = agentModelLabels(initialAgentKind, preferences.loadProvider(vault, initialAgentKind)),
@@ -756,6 +855,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { antigravityRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { localRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch { hermesRuntime.events.collect(::onRuntimeEvent) }
+        viewModelScope.launch { lightRuntime.events.collect(::onRuntimeEvent) }
         viewModelScope.launch {
             antigravityAuthController.state.collect { auth ->
                 val previous = _state.value.antigravityAuth
@@ -2386,6 +2486,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         claudeRuntime.configureProjectRoot(projectId, rootPath)
         dshRuntime.configureProjectRoot(projectId, rootPath)
         antigravityRuntime.configureProjectRoot(projectId, rootPath)
+        lightRuntime.configureProjectRoot(projectId, rootPath)
     }
 
     init {
@@ -2395,6 +2496,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun bootstrap() {
+        // Agen Ringan is native Kotlin: no arm64 runtime bundle, no download.
+        // A new user (or anyone whose last mode was Ringan) enters directly.
+        if (_state.value.agentMode == AgentMode.LIGHT) {
+            if (preferences.agentMode == null) preferences.agentMode = AgentMode.LIGHT.stableId
+            _state.update {
+                it.copy(startupStage = StartupStage.READY, startupProgress = 1f, startupError = null)
+            }
+            checkForAppUpdate()
+            return
+        }
         if (!supportsArm64Runtime(android.os.Build.SUPPORTED_ABIS, System.getProperty("os.arch"))) {
             _state.update {
                 it.copy(
@@ -2464,11 +2575,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startRuntimeSetup() {
         // Local GGUF / remote Hermes have nothing to download; entering the app is the setup.
-        if (_state.value.agentKind.isLocalGguf) {
+        if (!lightMode && _state.value.agentKind.isLocalGguf) {
             finishLocalGgufOnboarding()
             return
         }
-        if (_state.value.agentKind.isHermes) {
+        if (!lightMode && _state.value.agentKind.isHermes) {
             finishHermesOnboarding()
             return
         }
@@ -2741,6 +2852,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         preferences.saveProvider(saved, _state.value.agentKind)
         preferences.onboardingComplete = true
+        rememberSpecialMode()
         _state.update { it.copy(onboardingComplete = true, provider = saved, agentModels = agentModelLabels(it.agentKind, saved), startupStage = StartupStage.READY) }
         refreshActiveApiKey(profile.kind)
         autoPingApi()
@@ -2751,6 +2863,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             str(R.string.vm_antigravity_sign_in_first)
         }
         preferences.onboardingComplete = true
+        rememberSpecialMode()
         _state.update { it.copy(onboardingComplete = true, startupStage = StartupStage.READY) }
     }
 
@@ -3003,6 +3116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Finishes first run for Hermes: nothing to download; server setup happens in the Agent tab. */
     fun finishHermesOnboarding() {
         preferences.onboardingComplete = true
+        rememberSpecialMode()
         publishHermes(message = _state.value.hermes.message)
         _state.update {
             it.copy(
@@ -3026,6 +3140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun finishLocalGgufOnboarding() {
         preferences.onboardingComplete = true
+        rememberSpecialMode()
         publishLocalGguf(message = _state.value.localGguf.message)
         _state.update {
             it.copy(
@@ -3046,6 +3161,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Finishes first run without a provider so it can be configured later from Settings. */
     fun skipOnboarding() {
         preferences.onboardingComplete = true
+        rememberSpecialMode()
         _state.update { it.copy(onboardingComplete = true, startupStage = StartupStage.READY) }
     }
 
@@ -3122,13 +3238,113 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         else runCatching { preferences.loadProvider(vault, kind).model }.getOrDefault("")
     }
 
-    /** Called from the first-launch setup screen; persists the agent choice for setup and Settings. */
-    fun selectAgent(kind: AgentKind) {
-        if (_state.value.agentKind == kind) return
+    /** Completing special-agent onboarding means the remembered mode is Agen Khusus. */
+    private fun rememberSpecialMode() {
+        preferences.agentMode = AgentMode.SPECIAL.stableId
+        _state.update { it.copy(agentMode = AgentMode.SPECIAL) }
+    }
+
+    /**
+     * Switches the top-level mode and remembers it. Entering Agen Khusus
+     * before its runtime/onboarding exists routes to setup instead of a
+     * broken READY state; Agen Ringan needs neither.
+     */
+    fun selectAgentMode(mode: AgentMode) {
+        if (_state.value.agentMode == mode) return
         if (_state.value.isRunning) {
             _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
             return
         }
+        preferences.agentMode = mode.stableId
+        if (mode == AgentMode.LIGHT) {
+            _state.update {
+                it.copy(agentMode = mode, startupStage = StartupStage.READY, startupProgress = 1f)
+            }
+            return
+        }
+        _state.update { it.copy(agentMode = mode) }
+        if (!preferences.onboardingComplete) {
+            val kind = _state.value.agentKind
+            _state.update {
+                it.copy(
+                    startupStage = when {
+                        kind.isBundleFree -> StartupStage.SETUP_REQUIRED
+                        installer.isInstalled() -> StartupStage.MODEL_SETUP
+                        else -> StartupStage.SETUP_REQUIRED
+                    },
+                    startupProgress = 0f,
+                )
+            }
+        }
+    }
+
+    fun selectLightSource(source: LightSource) {
+        preferences.lightSource = source.stableId
+        _state.update { it.copy(lightSource = source, lightCatalogMessage = null) }
+    }
+
+    fun selectLightModel(model: String) {
+        val clean = model.trim()
+        if (clean.isEmpty()) return
+        preferences.lightModel = clean
+        _state.update { it.copy(lightModel = clean) }
+    }
+
+    fun setLightHandoffAuto(auto: Boolean) {
+        preferences.lightHandoffAuto = auto
+        _state.update { it.copy(lightHandoffAuto = auto) }
+    }
+
+    /** Hand-off target picker: changes the special agent without leaving Agen Ringan. */
+    fun selectHandoffAgent(kind: AgentKind) {
+        if (_state.value.isRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
+            return
+        }
+        val mode = _state.value.agentMode
+        selectAgent(kind)
+        // selectAgent enters Agen Khusus; restore Ringan when that is where we were.
+        if (mode == AgentMode.LIGHT && _state.value.agentMode != AgentMode.LIGHT) {
+            preferences.agentMode = AgentMode.LIGHT.stableId
+            _state.update {
+                it.copy(agentMode = AgentMode.LIGHT, startupStage = StartupStage.READY, startupProgress = 1f)
+            }
+        }
+    }
+
+    /** Refreshes the free, tool-capable Kilo catalog for the Agen Ringan picker. */
+    fun refreshLightCatalog() {
+        if (_state.value.lightCatalogLoading) return
+        _state.update { it.copy(lightCatalogLoading = true, lightCatalogMessage = null) }
+        viewModelScope.launch {
+            val models = LightProtocol.fetchKiloCatalog()
+            _state.update { current ->
+                current.copy(
+                    lightCatalogLoading = false,
+                    lightModels = models,
+                    lightCatalogMessage = if (models.isEmpty()) {
+                        str(R.string.light_catalog_empty)
+                    } else {
+                        str(R.string.light_catalog_loaded, models.size)
+                    },
+                )
+            }
+        }
+    }
+
+    /** Called from the first-launch setup screen; persists the agent choice for setup and Settings. */
+    fun selectAgent(kind: AgentKind) {
+        if (_state.value.agentKind == kind) {
+            // Picking the already-selected special agent still means
+            // "use Agen Khusus" when coming from Agen Ringan.
+            if (_state.value.agentMode == AgentMode.LIGHT) selectAgentMode(AgentMode.SPECIAL)
+            return
+        }
+        if (_state.value.isRunning) {
+            _state.update { it.copy(toastMessage = str(R.string.vm_stop_agent_before_switching)) }
+            return
+        }
+        preferences.agentMode = AgentMode.SPECIAL.stableId
         if (kind == AgentKind.ANTIGRAVITY) attemptedAntigravityUpgrade = false
         val selectingInitialAgent = !preferences.runtimeSetupComplete
         preferences.agentKind = kind.stableId
@@ -3146,6 +3362,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             current.copy(
                 agentKind = kind,
+                agentMode = AgentMode.SPECIAL,
                 primaryAgentKind = if (selectingInitialAgent) kind else current.primaryAgentKind,
                 provider = provider,
                 agentModels = agentModelLabels(kind, provider),
@@ -3860,7 +4077,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         refreshProjectFiles()
         viewModelScope.launch {
-            val pending = activeRuntime().loadPendingChanges(project.id)
+            val pending = runtimeFor(pendingChangesMode ?: _state.value.agentMode).loadPendingChanges(project.id)
             if (_state.value.activeProject?.id == project.id) _state.update { it.copy(changes = pending) }
         }
     }
@@ -5633,16 +5850,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendPrompt(prompt: String, selectedSkill: String?) {
         val project = state.value.activeProject ?: return
-        if (_state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
+        val lightMode = _state.value.agentMode == AgentMode.LIGHT
+        if (lightMode && _state.value.lightSource == LightSource.OWN_KEY) {
+            val endpoint = ownKeyLightEndpoint(_state.value.provider)
+            if (endpoint == null) {
+                _state.update { it.copy(toastMessage = str(R.string.light_own_key_unsupported)) }
+                return
+            }
+            if (endpoint.apiKey.isNullOrBlank() && _state.value.provider.kind != ProviderKind.CUSTOM) {
+                _state.update { it.copy(toastMessage = str(R.string.light_own_key_missing)) }
+                return
+            }
+        }
+        if (!lightMode && _state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
             _state.update { it.copy(toastMessage = it.agentUpdateMessage) }
             return
         }
-        if (_state.value.agentKind == AgentKind.ANTIGRAVITY &&
+        if (!lightMode && _state.value.agentKind == AgentKind.ANTIGRAVITY &&
             _state.value.antigravityAuth.status != AntigravityAuthStatus.SIGNED_IN) {
             _state.update { it.copy(toastMessage = str(R.string.vm_antigravity_signin_before_task)) }
             return
         }
-        if (_state.value.agentKind == AgentKind.DEEPSEEK_HARNESS && _state.value.provider.kind == ProviderKind.CLAUDE) {
+        if (!lightMode && _state.value.agentKind == AgentKind.DEEPSEEK_HARNESS && _state.value.provider.kind == ProviderKind.CLAUDE) {
             _state.update { it.copy(toastMessage = str(R.string.vm_dsh_claude_unsupported)) }
             return
         }
@@ -5664,7 +5893,80 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(toastMessage = str(R.string.an_wait_terminal_then_send)) }
             return
         }
+        if (lightMode && LightProtocol.isHeavyTask(prompt)) {
+            // Shell/build/git/install/test/server/many-file work belongs to
+            // Agen Khusus. Auto mode hands off directly; irreversible work
+            // always asks first.
+            if (_state.value.lightHandoffAuto && !LightProtocol.isIrreversible(prompt)) {
+                startPrompt(
+                    project, prompt, attachments, selectedSkill,
+                    modeOverride = AgentMode.SPECIAL,
+                    runtimePromptOverride = handoffPrompt(prompt.trim(), prompt.trim()),
+                )
+            } else {
+                requestKeywordHandoffApproval(project, prompt, attachments, selectedSkill)
+            }
+            return
+        }
         startPrompt(project, prompt, attachments, selectedSkill)
+    }
+
+    /** Prompt the special agent receives on hand-off: summary + original request, same workspace. */
+    private fun handoffPrompt(summary: String, original: String): String = buildString {
+        appendLine(str(R.string.light_handoff_prompt_intro, _state.value.agentKind.title))
+        appendLine()
+        appendLine(summary)
+        if (original.isNotBlank() && original != summary) {
+            appendLine()
+            appendLine(str(R.string.light_handoff_prompt_original))
+            appendLine(original)
+        }
+    }
+
+    /** Approval card before a keyword-detected hand-off; answer routes in [answerApproval]. */
+    private fun requestKeywordHandoffApproval(
+        project: Project,
+        prompt: String,
+        attachments: List<ChatAttachment>,
+        selectedSkill: String?,
+    ) {
+        val request = ToolRequest(
+            sessionId = "light-handoff",
+            toolName = "serahkan_ke_agen_khusus",
+            explanation = str(R.string.light_approve_handoff, _state.value.agentKind.title),
+            risk = com.jarves.mh.model.RiskLevel.REVIEW,
+            diffPreview = prompt.trim(),
+            allowAlways = false,
+        )
+        pendingKeywordHandoff = PendingKeywordHandoff(
+            approvalId = request.approvalId,
+            project = project,
+            prompt = prompt,
+            attachments = attachments,
+            selectedSkill = selectedSkill,
+        )
+        updateActiveChatTitle(prompt.trim().ifBlank { str(R.string.md_chat_title_attachments) })
+        _state.update {
+            val startedAt = System.currentTimeMillis()
+            it.copy(
+                messages = it.messages + ChatMessage(
+                    fromUser = true, text = prompt.trim(), attachments = attachments,
+                ),
+                pendingAttachments = emptyList(),
+                pendingApproval = request,
+                isRunning = true,
+                liveProcess = listOf(
+                    ActivityItem(str(R.string.vm_waiting_approval), request.explanation, false),
+                ),
+                liveThinking = false,
+                taskStartedAtMillis = startedAt,
+                taskFinishedAtMillis = null,
+                workSegmentStartedAtMillis = startedAt,
+                currentTaskRequest = prompt.trim(),
+            )
+        }
+        touchProject(project.id)
+        persistMessages()
     }
 
     private fun queueFollowUp(project: Project, prompt: String, attachments: List<ChatAttachment>, selectedSkill: String?) {
@@ -5770,14 +6072,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun startPrompt(project: Project, prompt: String, attachments: List<ChatAttachment>, selectedSkill: String?) {
+    private fun startPrompt(
+        project: Project,
+        prompt: String,
+        attachments: List<ChatAttachment>,
+        selectedSkill: String?,
+        modeOverride: AgentMode? = null,
+        runtimePromptOverride: String? = null,
+        userMessageAlreadyAdded: Boolean = false,
+    ) {
+        val turnMode = modeOverride ?: _state.value.agentMode
+        activeTurnMode = turnMode
         // requestText is sent to the agent, so it stays English; the chat title is user-facing.
-        val requestText = prompt.trim().ifBlank { "Please review the attached files." }
-        updateActiveChatTitle(prompt.trim().ifBlank { str(R.string.md_chat_title_attachments) })
+        val requestText = runtimePromptOverride
+            ?: prompt.trim().ifBlank { "Please review the attached files." }
+        if (!userMessageAlreadyAdded) {
+            updateActiveChatTitle(prompt.trim().ifBlank { str(R.string.md_chat_title_attachments) })
+        }
         _state.update {
             val startedAt = System.currentTimeMillis()
             it.copy(
-                messages = it.messages + ChatMessage(fromUser = true, text = prompt.trim(), attachments = attachments),
+                messages = if (userMessageAlreadyAdded) it.messages else it.messages +
+                    ChatMessage(fromUser = true, text = prompt.trim(), attachments = attachments),
                 pendingAttachments = emptyList(),
                 isRunning = true,
                 activity = listOf(ActivityItem(str(R.string.vm_understanding_request), str(R.string.vm_preparing_safe_plan), false)) + it.activity,
@@ -5796,7 +6112,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history = state.value.messages // includes all messages up to now
         // Local chat cannot read files or use skills, so do not pretend the
         // attachments are inspectable; send the plain prompt only.
-        val runtimePrompt = if (attachments.isEmpty() || _state.value.agentKind.isBundleFree) {
+        val runtimePrompt = if (
+            runtimePromptOverride != null || attachments.isEmpty() ||
+            turnMode == AgentMode.LIGHT || _state.value.agentKind.isBundleFree
+        ) {
             requestText
         } else buildString {
             appendLine(requestText)
@@ -5816,19 +6135,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             attachmentBytes = attachments.sumOf { it.sizeBytes },
         )
         _state.update { it.copy(effectiveThinkingMode = effectiveMode) }
-        if (_state.value.agentKind == AgentKind.ANTIGRAVITY) {
+        if (turnMode == AgentMode.SPECIAL && _state.value.agentKind == AgentKind.ANTIGRAVITY) {
             setAntigravityEffort(effectiveMode.reasoningEffort, syncMode = false)
         }
         failedApiKeyIds.clear()
         activeSessionMadeProgress = false
         activeRuntimeRequest = RuntimeRetryRequest(
-            runtime = activeRuntime(),
+            runtime = runtimeFor(turnMode),
             project = project,
             prompt = runtimePrompt,
             history = history,
             // Provider profile is a dummy for local GGUF; the bridge ignores it.
             provider = state.value.provider,
-            selectedSkill = if (state.value.agentKind.isBundleFree) null else selectedSkill,
+            selectedSkill = if (turnMode == AgentMode.LIGHT || state.value.agentKind.isBundleFree) {
+                null
+            } else {
+                selectedSkill
+            },
         )
         viewModelScope.launch {
             activeRuntimeRequest?.let { request ->
@@ -5847,10 +6170,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun answerApproval(approved: Boolean) {
         val request = state.value.pendingApproval ?: return
+        val keywordHandoff = pendingKeywordHandoff
+        if (keywordHandoff != null && keywordHandoff.approvalId == request.approvalId) {
+            pendingKeywordHandoff = null
+            _state.update { it.copy(pendingApproval = null, isRunning = false) }
+            if (approved) {
+                startPrompt(
+                    keywordHandoff.project, keywordHandoff.prompt,
+                    keywordHandoff.attachments, keywordHandoff.selectedSkill,
+                    modeOverride = AgentMode.SPECIAL,
+                    runtimePromptOverride = handoffPrompt(
+                        keywordHandoff.prompt.trim(), keywordHandoff.prompt.trim(),
+                    ),
+                    userMessageAlreadyAdded = true,
+                )
+            } else {
+                // Rejected hand-off: the light agent tries it itself.
+                startPrompt(
+                    keywordHandoff.project, keywordHandoff.prompt,
+                    keywordHandoff.attachments, keywordHandoff.selectedSkill,
+                    modeOverride = AgentMode.LIGHT,
+                    userMessageAlreadyAdded = true,
+                )
+            }
+            return
+        }
         viewModelScope.launch { activeRuntime().respondToApproval(request, approved) }
     }
 
+    /** "Allow always for this session" from the approval card (light agent tools). */
+    fun answerApprovalAlways() {
+        val request = state.value.pendingApproval ?: return
+        viewModelScope.launch { activeRuntime().respondToApprovalAlways(request) }
+    }
+
     fun stopTask() {
+        if (pendingKeywordHandoff != null) {
+            pendingKeywordHandoff = null
+            _state.update {
+                it.copy(
+                    pendingApproval = null,
+                    isRunning = false,
+                    taskFinishedAtMillis = System.currentTimeMillis(),
+                    currentTaskRequest = null,
+                )
+            }
+            persistMessages()
+            return
+        }
         if (!_state.value.isRunning) return
         steeringToFollowUp = false
         // Keep queued follow-ups; just do not auto-start the next one when
@@ -5886,7 +6253,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun undoLastChanges() {
         val project = _state.value.activeProject ?: return
         viewModelScope.launch {
-            val restored = activeRuntime().undoLastChanges(project.id)
+            val restored = runtimeFor(pendingChangesMode ?: _state.value.agentMode).undoLastChanges(project.id)
             _state.update { current ->
                 current.copy(
                     changes = if (restored) emptyList() else current.changes,
@@ -5905,7 +6272,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun keepLastChanges() {
         val project = _state.value.activeProject ?: return
         viewModelScope.launch {
-            activeRuntime().acceptLastChanges(project.id)
+            runtimeFor(pendingChangesMode ?: _state.value.agentMode).acceptLastChanges(project.id)
             _state.update {
                 it.copy(
                     changes = emptyList(),
@@ -5918,7 +6285,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun undoFileChange(path: String) {
         val project = _state.value.activeProject ?: return
         viewModelScope.launch {
-            if (activeRuntime().undoFileChange(project.id, path)) {
+            if (runtimeFor(pendingChangesMode ?: _state.value.agentMode).undoFileChange(project.id, path)) {
                 _state.update { current -> current.copy(changes = current.changes.filterNot { it.path == path }) }
                 refreshProjectFiles()
             }
@@ -5928,7 +6295,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun keepFileChange(path: String) {
         val project = _state.value.activeProject ?: return
         viewModelScope.launch {
-            if (activeRuntime().acceptFileChange(project.id, path)) {
+            if (runtimeFor(pendingChangesMode ?: _state.value.agentMode).acceptFileChange(project.id, path)) {
                 _state.update { current -> current.copy(changes = current.changes.filterNot { it.path == path }) }
             }
         }
@@ -6037,6 +6404,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun onRuntimeEvent(event: RuntimeEvent) {
+        if (event is RuntimeEvent.FilesChanged) {
+            pendingChangesMode = activeTurnMode ?: _state.value.agentMode
+        }
+        val handoffSummary = pendingHandoffSummary
+        val handoffProject = _state.value.activeProject
+        val handoffOriginal = _state.value.currentTaskRequest
         val terminalEventForActiveSession =
             (event is RuntimeEvent.SessionCompleted || event is RuntimeEvent.SessionFailed) &&
                 _state.value.isRunning &&
@@ -6236,6 +6609,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     liveThinking = false,
                     workSegmentStartedAtMillis = current.workSegmentStartedAtMillis ?: System.currentTimeMillis(),
                 )
+                is RuntimeEvent.UsageSummary -> appendWorkItem(
+                    current,
+                    ActivityItem(
+                        str(R.string.light_usage_title),
+                        usageSummaryDetail(event),
+                    ),
+                )
                 is RuntimeEvent.SessionCompleted -> {
                     val finishedAt = System.currentTimeMillis()
                     attachTaskDuration(finishWorkSegment(current, finishedAt), finishedAt).copy(
@@ -6276,13 +6656,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeRuntimeRequest = null
             failedApiKeyIds.clear()
             steeringToFollowUp = false
-            if (pendingFollowUps.isNotEmpty() && !suppressNextFollowUpStart) {
-                viewModelScope.launch {
-                    delay(150)
-                    if (!_state.value.isRunning) startNextFollowUp()
+            val finishedMode = activeTurnMode
+            activeTurnMode = null
+            if (event is RuntimeEvent.SessionCompleted && handoffSummary != null &&
+                finishedMode == AgentMode.LIGHT && handoffProject != null
+            ) {
+                // Model-requested hand-off: the special agent continues in the
+                // same chat/workspace before any queued follow-up runs.
+                pendingHandoffSummary = null
+                startPrompt(
+                    handoffProject,
+                    handoffOriginal ?: handoffSummary,
+                    emptyList(),
+                    null,
+                    modeOverride = AgentMode.SPECIAL,
+                    runtimePromptOverride = handoffPrompt(handoffSummary, handoffOriginal.orEmpty()),
+                    userMessageAlreadyAdded = true,
+                )
+            } else {
+                if (event is RuntimeEvent.SessionFailed) pendingHandoffSummary = null
+                if (pendingFollowUps.isNotEmpty() && !suppressNextFollowUpStart) {
+                    viewModelScope.launch {
+                        delay(150)
+                        if (!_state.value.isRunning) startNextFollowUp()
+                    }
                 }
+                suppressNextFollowUpStart = false
             }
-            suppressNextFollowUpStart = false
         }
         if (event is RuntimeEvent.FilesChanged || event is RuntimeEvent.SessionCompleted) {
             _state.value.activeProject?.id?.let { projectId ->
@@ -6297,7 +6697,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         persistMessages(includeLiveProcess = true)
     }
 
+    /**
+     * Final Agen Ringan summary. Duration is measured; token speed/cache are
+     * shown only from provider-reported usage, never estimated.
+     */
+    private fun usageSummaryDetail(event: RuntimeEvent.UsageSummary): String {
+        val seconds = event.elapsedMillis / 1_000.0
+        val parts = mutableListOf(str(R.string.light_usage_duration, "%.1f".format(seconds)))
+        val completion = event.completionTokens
+        if (completion != null && event.elapsedMillis > 0) {
+            val perSecond = completion * 1_000.0 / event.elapsedMillis
+            parts += str(R.string.light_usage_speed, completion, "%.0f".format(perSecond))
+        }
+        val prompt = event.promptTokens
+        val cached = event.cachedTokens
+        if (prompt != null && prompt > 0 && cached != null) {
+            parts += str(R.string.light_usage_cache, cached * 100 / prompt)
+        }
+        return parts.joinToString(" · ")
+    }
+
     private fun retryWithNextApiKey(event: RuntimeEvent.SessionFailed): Boolean {
+        // Free light sessions have no key to rotate; never re-run them here.
+        if (activeTurnMode == AgentMode.LIGHT) return false
         val current = _state.value
         if (current.agentKind == AgentKind.ANTIGRAVITY || current.agentKind.isBundleFree) return false
         if (!current.isRunning || current.activeSessionId != event.sessionId) return false

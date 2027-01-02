@@ -18,6 +18,8 @@ interface RuntimeBridge {
     val events: Flow<RuntimeEvent>
     suspend fun startSession(projectId: String, projectSlug: String, projectKind: ProjectKind, prompt: String, conversationHistory: List<ChatMessage>, provider: ProviderProfile, selectedSkill: String? = null): String
     suspend fun respondToApproval(request: ToolRequest, approved: Boolean)
+    /** "Allow always for this session"; bridges without that notion treat it as a plain approval. */
+    suspend fun respondToApprovalAlways(request: ToolRequest) = respondToApproval(request, true)
     suspend fun stopSession(sessionId: String)
     suspend fun stopActiveSession()
     suspend fun undoLastChanges(projectId: String): Boolean

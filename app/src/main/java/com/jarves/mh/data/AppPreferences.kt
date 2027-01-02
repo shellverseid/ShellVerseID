@@ -57,6 +57,30 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("agent_kind", AgentKind.OPENCODE.stableId) ?: AgentKind.OPENCODE.stableId
         set(value) { preferences.edit().putString("agent_kind", value).apply() }
 
+    /**
+     * Last top-level agent mode ("light"/"special"). Null until the user has
+     * one: new installs start in Agen Ringan, existing installs (onboarding
+     * already complete) keep the special agents they know.
+     */
+    var agentMode: String?
+        get() = preferences.getString("agent_mode", null)
+        set(value) { preferences.edit().putString("agent_mode", value).apply() }
+
+    /** Brain source for Agen Ringan: free Kilo, free Pollinations, or own API key. */
+    var lightSource: String
+        get() = preferences.getString("light_source", "free-kilo") ?: "free-kilo"
+        set(value) { preferences.edit().putString("light_source", value).apply() }
+
+    /** Selected free Kilo model for Agen Ringan. */
+    var lightModel: String
+        get() = preferences.getString("light_model", "kilo-auto/free") ?: "kilo-auto/free"
+        set(value) { preferences.edit().putString("light_model", value).apply() }
+
+    /** True: heavy tasks hand off to Agen Khusus without asking (irreversible ones still ask). */
+    var lightHandoffAuto: Boolean
+        get() = preferences.getBoolean("light_handoff_auto", false)
+        set(value) { preferences.edit().putBoolean("light_handoff_auto", value).apply() }
+
     /** Agent chosen for the initial runtime installation; used as the leading UI tab. */
     var primaryAgentKind: String
         get() = preferences.getString("primary_agent_kind", "") ?: ""

@@ -230,6 +230,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarves.mh.model.ActivityItem
 import com.jarves.mh.model.AgentKind
+import com.jarves.mh.model.AgentMode
+import com.jarves.mh.model.LightSource
 import com.jarves.mh.model.AgentReadiness
 import com.jarves.mh.model.agentReadiness
 import com.jarves.mh.model.SELECTABLE_AGENT_KINDS
@@ -465,6 +467,8 @@ fun PocketDevApp(viewModel: MainViewModel = viewModel()) {
                 },
                 onRemoveFollowUp = viewModel::removeQueuedFollowUp,
                 onApproval = viewModel::answerApproval,
+                onApprovalAlways = viewModel::answerApprovalAlways,
+                onSelectAgentMode = viewModel::selectAgentMode,
                 onRefreshFiles = viewModel::refreshProjectFiles,
                 onLoadProjectDirectory = viewModel::loadProjectDirectory,
                 onCreateWorkspaceEntry = viewModel::createWorkspaceEntry,
@@ -2927,6 +2931,12 @@ private fun RootScreenHost(
                     onSetLocalGgufMaxTokens = viewModel::setLocalGgufMaxTokens,
             onSaveHermes = viewModel::saveHermesConfig,
             onTestHermes = viewModel::testHermesConnection,
+            onSelectAgentMode = viewModel::selectAgentMode,
+            onSelectLightSource = viewModel::selectLightSource,
+            onSelectLightModel = viewModel::selectLightModel,
+            onRefreshLightCatalog = viewModel::refreshLightCatalog,
+            onSetLightHandoffAuto = viewModel::setLightHandoffAuto,
+            onSelectHandoffAgent = viewModel::selectHandoffAgent,
                 )
                 RootScreen.SETTINGS -> SettingsScreen(
                     state = state,
@@ -4829,6 +4839,8 @@ private fun WorkspaceScreen(
     onRefreshAntigravityModels: () -> Unit = {},
     onOpenAgentSettings: (AgentKind) -> Unit = {},
     onApproval: (Boolean) -> Unit,
+    onApprovalAlways: () -> Unit = {},
+    onSelectAgentMode: (AgentMode) -> Unit = {},
     onRefreshFiles: () -> Unit,
     onLoadProjectDirectory: (String) -> Unit,
     onCreateWorkspaceEntry: (String, String, Boolean) -> Unit,
@@ -5250,6 +5262,9 @@ private fun WorkspaceScreen(
                     onCycleThinkingMode = onCycleThinkingMode,
                     agentOptions = agentPickerOptions(state),
                     onSelectAgent = onSelectAgent,
+                    agentMode = state.agentMode,
+                    onSelectAgentMode = onSelectAgentMode,
+                    onApprovalAlways = onApprovalAlways,
                     currentModelId = when (state.agentKind) {
                         AgentKind.ANTIGRAVITY -> state.antigravityModel
                         AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.id.orEmpty()
@@ -6780,6 +6795,14 @@ private fun createCameraPhotoUri(context: Context): Uri {
 /** "Agent · model" shown above the prompt so it is always clear who will answer. */
 @Composable
 private fun activeAgentLabel(state: AppUiState): String {
+    if (state.agentMode == AgentMode.LIGHT) {
+        val model = when (state.lightSource) {
+            LightSource.FREE_KILO -> state.lightModel
+            LightSource.FREE_POLLINATIONS -> "openai-fast"
+            LightSource.OWN_KEY -> state.provider.model
+        }
+        return stringResource(R.string.light_chat_chip, model)
+    }
     val model = when (state.agentKind) {
         AgentKind.ANTIGRAVITY -> state.antigravityModel
         AgentKind.LOCAL_GGUF -> state.localGguf.activeModel?.displayName.orEmpty()
@@ -6823,6 +6846,9 @@ private fun ChatTab(
     onCycleThinkingMode: () -> Unit = {},
     agentOptions: List<AgentPickerOption> = emptyList(),
     onSelectAgent: (AgentKind) -> Unit = {},
+    agentMode: AgentMode = AgentMode.SPECIAL,
+    onSelectAgentMode: (AgentMode) -> Unit = {},
+    onApprovalAlways: () -> Unit = {},
     currentModelId: String = "",
     provider: ProviderProfile? = null,
     antigravityModels: List<String> = emptyList(),
@@ -6893,6 +6919,52 @@ private fun ChatTab(
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().imePadding()) {
+        // Two top-level modes, always visible in chat.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                AgentMode.LIGHT to R.string.light_mode_light,
+                AgentMode.SPECIAL to R.string.light_mode_special,
+            ).forEach { (mode, labelRes) ->
+                val isSelected = agentMode == mode
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                    },
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        },
+                    ),
+                    modifier = Modifier.weight(1f)
+                        .clickable(enabled = !isRunning) { onSelectAgentMode(mode) },
+                ) {
+                    Box(
+                        Modifier.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            stringResource(labelRes),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
+        }
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -6918,7 +6990,9 @@ private fun ChatTab(
                         )
                     }
                 }
-                approval?.let { request -> item { ApprovalCard(request, onApproval) } }
+                approval?.let { request ->
+                    item { ApprovalCard(request, onApproval, onApprovalAlways) }
+                }
             }
             if (!readerAtBottom) {
                 Surface(
@@ -7815,7 +7889,11 @@ private fun AttachmentChip(
 }
 
 @Composable
-private fun ApprovalCard(request: ToolRequest, onApproval: (Boolean) -> Unit) {
+private fun ApprovalCard(
+    request: ToolRequest,
+    onApproval: (Boolean) -> Unit,
+    onApprovalAlways: () -> Unit = {},
+) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -7824,9 +7902,32 @@ private fun ApprovalCard(request: ToolRequest, onApproval: (Boolean) -> Unit) {
             }
             Text(request.explanation)
             request.affectedPaths.forEach { Text("• $it", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            request.diffPreview?.takeIf(String::isNotBlank)?.let { diff ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        diff,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp),
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { onApproval(false) }, Modifier.weight(1f)) { Text(stringResource(R.string.ws_reject)) }
                 Button(onClick = { onApproval(true) }, Modifier.weight(1f)) { Text(stringResource(R.string.ws_allow_once)) }
+            }
+            if (request.allowAlways) {
+                OutlinedButton(onClick = onApprovalAlways, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.light_approve_always))
+                }
             }
         }
     }

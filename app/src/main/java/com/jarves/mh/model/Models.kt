@@ -9,6 +9,37 @@ import kotlin.random.Random
 
 enum class ProviderProtocol { CLAUDE_LOGIN, ANTHROPIC, ANTHROPIC_GATEWAY, OPENROUTER, OPENAI_RESPONSES, OPENAI_CHAT }
 
+/**
+ * Top-level agent mode. [LIGHT] is the native Kotlin engine (no PRoot, no
+ * bundle download); [SPECIAL] is the four existing agents in [AgentKind].
+ * The light engine is deliberately not an [AgentKind]: it is not a fifth
+ * peer tab, and the selected special agent stays remembered underneath it
+ * as the hand-off target.
+ */
+enum class AgentMode(val stableId: String) {
+    LIGHT("light"),
+    SPECIAL("special"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): AgentMode? =
+            entries.firstOrNull { it.stableId == value || it.name == value }
+    }
+}
+
+/** Where the light agent gets its brain. Free sources need no API key. */
+enum class LightSource(val stableId: String) {
+    FREE_KILO("free-kilo"),
+    FREE_POLLINATIONS("free-pollinations"),
+    OWN_KEY("own-key"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): LightSource =
+            entries.firstOrNull { it.stableId == value || it.name == value } ?: FREE_KILO
+    }
+}
+
 enum class ProviderKind(
     val title: String,
     val subtitle: String,
@@ -553,6 +584,10 @@ data class ToolRequest(
     val affectedPaths: List<String> = emptyList(),
     val commandPreview: String? = null,
     val risk: RiskLevel,
+    /** Unified-diff style preview shown in the approval card, when the action edits files. */
+    val diffPreview: String? = null,
+    /** Whether the card may offer "allow always for this session" (light agent file/web tools). */
+    val allowAlways: Boolean = false,
 )
 
 sealed interface RuntimeEvent {
@@ -591,6 +626,17 @@ sealed interface RuntimeEvent {
         val paths: List<String> get() = changes.map { it.path }
     }
     data class PreviewStarted(override val sessionId: String, val url: String) : RuntimeEvent
+    /**
+     * Final work summary from the light agent. Token fields are null when the
+     * provider sent no usage data; the UI must not invent numbers.
+     */
+    data class UsageSummary(
+        override val sessionId: String,
+        val elapsedMillis: Long,
+        val promptTokens: Int? = null,
+        val completionTokens: Int? = null,
+        val cachedTokens: Int? = null,
+    ) : RuntimeEvent
     data class SessionCompleted(override val sessionId: String) : RuntimeEvent
     data class SessionFailed(override val sessionId: String, val reason: String) : RuntimeEvent
 }
