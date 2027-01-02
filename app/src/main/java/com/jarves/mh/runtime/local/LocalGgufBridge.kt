@@ -8,7 +8,10 @@ import com.jarves.mh.model.ProviderProfile
 import com.jarves.mh.model.RuntimeEvent
 import com.jarves.mh.model.ThinkingMode
 import com.jarves.mh.model.ToolRequest
+import com.jarves.mh.runtime.AgentMemoryStore
+import com.jarves.mh.runtime.MemoryScope
 import com.jarves.mh.runtime.RuntimeBridge
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -49,9 +52,10 @@ data class LocalGgufMessages(
 
 /**
  * [RuntimeBridge] that chats with a user-imported GGUF model through the
- * bundled llama.cpp engine ([LlamaNative]). Chat only: there are no tools,
- * no approvals, and no file changes, so those bridge operations are no-ops
- * returning false/empty.
+ * bundled llama.cpp engine ([LlamaNative]). Stage-1 tool calling is
+ * read-only (list/read/search project files, memory search/save); there
+ * are no approvals and no file changes, so those bridge operations are
+ * no-ops returning false/empty.
  *
  * The model is loaded once and the native handle cached; it is reloaded
  * only when the active model or the context-size setting changes. Sessions
@@ -65,9 +69,9 @@ data class LocalGgufMessages(
  * `LocalGgufBridge(context, store, preferences)`.
  */
 class LocalGgufBridge(
-    context: Context,
-    private val store: LocalModelStore = LocalModelStore(context),
-    private val preferences: LocalGgufPreferences = LocalGgufPreferences(context),
+    private val appContext: Context,
+    private val store: LocalModelStore = LocalModelStore(appContext),
+    private val preferences: LocalGgufPreferences = LocalGgufPreferences(appContext),
     private val systemPrompt: String? = DEFAULT_SYSTEM_PROMPT,
     private val messages: LocalGgufMessages = LocalGgufMessages(),
     private val thinkingMode: () -> ThinkingMode = { ThinkingMode.BALANCED },
@@ -104,7 +108,7 @@ class LocalGgufBridge(
             stopRequested = false
             try {
                 eventBus.emit(RuntimeEvent.SessionStarted(sessionId))
-                runSession(sessionId, prompt, conversationHistory)
+                runSession(sessionId, projectId, prompt, conversationHistory)
             } finally {
                 if (activeSessionId == sessionId) activeSessionId = null
             }
@@ -115,6 +119,7 @@ class LocalGgufBridge(
     /** Runs one generation; caller holds [generationMutex] and emitted SessionStarted. */
     private suspend fun runSession(
         sessionId: String,
+        projectId: String,
         prompt: String,
         conversationHistory: List<ChatMessage>,
     ) {
@@ -140,6 +145,32 @@ class LocalGgufBridge(
             return
         }
 
+        val memoryStore = AgentMemoryStore(appContext)
+        val executor = LocalToolExecutor(
+            workspace = File(appContext.filesDir, "workspaces/$projectId").apply { mkdirs() },
+            memorySearch = { query ->
+                val hits = memoryStore.search(query, projectId)
+                if (hits.isEmpty()) "No memories match \"$query\"."
+                else hits.joinToString("\n") { "- ${it.text}" }
+            },
+            memorySave = { text, scope ->
+                runCatching {
+                    val entry = memoryStore.add(
+                        scope = if (scope == "project") MemoryScope.PROJECT else MemoryScope.GLOBAL,
+                        projectId = projectId,
+                        text = text,
+                        source = "agent",
+                    )
+                    "Saved memory: ${entry.text}"
+                }.getOrElse { "Could not save memory: ${it.message}" }
+            },
+        )
+        val toolSystemPrompt = listOfNotNull(
+            systemPrompt?.takeIf { it.isNotBlank() },
+            TOOL_INSTRUCTIONS,
+            memoryStore.summaryForPrompt(projectId)
+                .takeIf { it.isNotBlank() }?.let { "Saved memories:\n$it" },
+        ).joinToString("\n\n")
         val chatMessages = ChatPromptBuilder.buildMessages(
             history = conversationHistory.mapNotNull { message ->
                 message.text.takeIf { it.isNotBlank() }?.let { text ->
@@ -147,19 +178,75 @@ class LocalGgufBridge(
                 }
             },
             prompt = prompt,
-            systemPrompt = systemPrompt,
+            systemPrompt = toolSystemPrompt,
             maxHistoryCharacters = historyCharacterBudget(settings.contextSize),
-        )
-        val renderedPrompt = renderPrompt(handle, chatMessages)
+        ).toMutableList()
 
-        // The native callback runs on this thread and cannot suspend, so
-        // deltas go through tryEmit; anything that does not fit the buffer
-        // is coalesced into the next piece instead of being dropped.
-        // Reasoning models wrap their chain of thought in <think>...</think>.
-        // Route that part to the reasoning block instead of the answer bubble.
+        // Tool loop: generate, and when the whole reply is one read-only
+        // tool call, run it and feed the result back. Bounded steps so a
+        // small model cannot loop forever.
+        var toolSteps = 0
+        while (true) {
+            val renderedPrompt = renderPrompt(handle, chatMessages)
+            val (answer, resultCode) = generateOnce(sessionId, handle, renderedPrompt, settings)
+            when {
+                stopRequested -> {
+                    eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.stopped))
+                    return
+                }
+                resultCode != 0 -> {
+                    eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.generationFailed))
+                    return
+                }
+            }
+            val call = LocalToolCallParser.parse(answer)
+            if (call == null || toolSteps >= MAX_TOOL_STEPS) {
+                if (call != null) {
+                    // Step budget spent: ask for a final answer next time is
+                    // not possible, so surface what the model produced.
+                    eventBus.emit(RuntimeEvent.AssistantDelta(sessionId, answer))
+                }
+                eventBus.emit(RuntimeEvent.SessionCompleted(sessionId))
+                return
+            }
+            toolSteps++
+            val detail = call.args.values.firstOrNull().orEmpty()
+            eventBus.emit(RuntimeEvent.ToolStarted(sessionId, call.name, detail))
+            val result = executor.execute(call)
+            eventBus.emit(
+                RuntimeEvent.ToolCompleted(
+                    sessionId,
+                    call.name,
+                    result.lineSequence().firstOrNull().orEmpty().take(120),
+                ),
+            )
+            chatMessages += LocalChatMessage("assistant", answer.trim())
+            chatMessages += LocalChatMessage(
+                "user",
+                "<tool_response name=\"${call.name}\">\n$result\n</tool_response>\n" +
+                    "Use this result to continue. Call another tool only if needed, " +
+                    "otherwise answer the user directly.",
+            )
+        }
+    }
+
+    /**
+     * One generation pass. Reasoning streams live; answer text streams too
+     * unless it starts like a tool call, in which case it is held back so
+     * tool JSON never leaks into the answer bubble. Returns the full answer
+     * text (think block removed) and the native result code.
+     */
+    private suspend fun generateOnce(
+        sessionId: String,
+        handle: Long,
+        renderedPrompt: String,
+        settings: LocalGgufSettings,
+    ): Pair<String, Int> {
         val splitter = ThinkSplitter()
+        val answer = StringBuilder()
         val pendingAnswer = StringBuilder()
         var reasoningBlockStarted = false
+        var answerHeld = false
         fun emitPieces(pieces: List<ThinkPiece>) {
             for (piece in pieces) {
                 when (piece) {
@@ -176,12 +263,21 @@ class LocalGgufBridge(
                         reasoningBlockStarted = true
                     }
                     is ThinkPiece.Answer -> {
-                        pendingAnswer.append(piece.text)
-                        if (eventBus.tryEmit(
-                                RuntimeEvent.AssistantDelta(sessionId, pendingAnswer.toString()),
-                            )
-                        ) {
-                            pendingAnswer.setLength(0)
+                        answer.append(piece.text)
+                        if (!answerHeld) {
+                            val head = answer.toString().trimStart()
+                            answerHeld = head.startsWith("{") ||
+                                head.startsWith("<tool_call") ||
+                                head.startsWith("```")
+                        }
+                        if (!answerHeld) {
+                            pendingAnswer.append(piece.text)
+                            if (eventBus.tryEmit(
+                                    RuntimeEvent.AssistantDelta(sessionId, pendingAnswer.toString()),
+                                )
+                            ) {
+                                pendingAnswer.setLength(0)
+                            }
                         }
                     }
                 }
@@ -194,21 +290,25 @@ class LocalGgufBridge(
             }
         }
         val resultCode = runCatching {
-            native.generate(handle, renderedPrompt, thinkingMode().localMaxTokens(settings.maxTokens), settings.temperature, callback)
+            native.generate(
+                handle,
+                renderedPrompt,
+                thinkingMode().localMaxTokens(settings.maxTokens),
+                settings.temperature,
+                callback,
+            )
         }.getOrElse { -1 }
         emitPieces(splitter.finish())
-        if (pendingAnswer.isNotEmpty()) {
-            eventBus.emit(RuntimeEvent.AssistantDelta(sessionId, pendingAnswer.toString()))
-            pendingAnswer.setLength(0)
+        val fullAnswer = answer.toString()
+        val isToolCall = LocalToolCallParser.parse(fullAnswer) != null
+        if (!isToolCall) {
+            // Flush whatever was held or coalesced as the visible answer.
+            val remaining = if (answerHeld) fullAnswer else pendingAnswer.toString()
+            if (remaining.isNotEmpty()) {
+                eventBus.emit(RuntimeEvent.AssistantDelta(sessionId, remaining))
+            }
         }
-        when {
-            stopRequested ->
-                eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.stopped))
-            resultCode != 0 ->
-                eventBus.emit(RuntimeEvent.SessionFailed(sessionId, messages.generationFailed))
-            else ->
-                eventBus.emit(RuntimeEvent.SessionCompleted(sessionId))
-        }
+        return fullAnswer to resultCode
     }
 
     /**
@@ -310,6 +410,20 @@ class LocalGgufBridge(
                 "Answer concisely and directly."
 
         private const val MAX_THREADS = 4
+
+        /** Read-only tool steps allowed per user message. */
+        private const val MAX_TOOL_STEPS = 5
+
+        private const val TOOL_INSTRUCTIONS: String =
+            "You can use read-only tools to inspect the user's project and memory. " +
+                "To call a tool, reply with ONLY this JSON and nothing else: " +
+                "{\"name\": \"read_file\", \"arguments\": {\"path\": \"README.md\"}}. " +
+                "Available tools: list_files (arguments: path, optional), " +
+                "read_file (path), search_text (query, path optional), " +
+                "memory_search (query), memory_save (text, scope: global or project). " +
+                "Never save API keys, tokens, or passwords to memory. " +
+                "After a tool result arrives, answer the user or call one more tool. " +
+                "For ordinary questions that need no project data, answer directly without tools."
 
         /**
          * Character budget for conversation history, scaled with the context
