@@ -21,4 +21,15 @@
     <string name="memory_credential_refused">Ditolak: itu terlihat seperti API key, password, atau token. Kredensial tidak pernah disimpan di ingatan agent.</string>
     <string name="memory_operation_failed">Operasi ingatan tidak dapat diselesaikan.</string>
     <string name="memory_unknown_project">Proyek terhapus</string>
+    <string name="reminder_channel_name">Pengingat</string>
+    <string name="reminder_notification_title">Pengingat ShellVerse</string>
+    <string name="reminder_title">Pengingat</string>
+    <string name="reminder_empty">Belum ada pengingat. Minta agent mengingatkanmu, atau tambah sendiri di sini.</string>
+    <string name="reminder_add">Tambah pengingat</string>
+    <string name="reminder_text_hint">Mau diingatkan soal apa?</string>
+    <string name="reminder_time_hint">Waktu, contoh 2027-01-03T07:00</string>
+    <string name="reminder_repeat_none">Sekali</string>
+    <string name="reminder_repeat_daily">Harian</string>
+    <string name="reminder_repeat_weekly">Mingguan</string>
+    <string name="reminder_delete">Hapus pengingat</string>
 </resources>

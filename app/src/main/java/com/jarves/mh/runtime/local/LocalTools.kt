@@ -15,6 +15,7 @@ data class LocalToolCall(val name: String, val args: Map<String, String>)
 object LocalToolCallParser {
     private val knownTools = setOf(
         "list_files", "read_file", "search_text", "memory_search", "memory_save",
+        "reminder_set", "reminder_list", "reminder_cancel",
     )
 
     fun parse(raw: String): LocalToolCall? {
@@ -189,6 +190,10 @@ class LocalToolExecutor(
     private val workspace: File,
     private val memorySearch: (query: String) -> String,
     private val memorySave: (text: String, scope: String) -> String,
+    private val reminderSet: (text: String, at: String, inMinutes: Long, repeat: String) -> String =
+        { _, _, _, _ -> "Reminders are unavailable." },
+    private val reminderList: () -> String = { "Reminders are unavailable." },
+    private val reminderCancel: (id: String) -> String = { "Reminders are unavailable." },
 ) {
     fun execute(call: LocalToolCall): String = runCatching {
         when (call.name) {
@@ -203,6 +208,14 @@ class LocalToolExecutor(
                 call.args["text"].orEmpty(),
                 call.args["scope"]?.lowercase().orEmpty(),
             )
+            "reminder_set" -> reminderSet(
+                call.args["text"].orEmpty(),
+                call.args["at"].orEmpty(),
+                call.args["in_minutes"]?.toLongOrNull() ?: 0L,
+                call.args["repeat"]?.lowercase().orEmpty(),
+            )
+            "reminder_list" -> reminderList()
+            "reminder_cancel" -> reminderCancel(call.args["id"].orEmpty())
             else -> "Unknown tool: ${call.name}"
         }
     }.getOrElse { error -> "Tool error: ${error.message ?: "failed"}" }

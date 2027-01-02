@@ -68,7 +68,36 @@ const tools = [
       required: ['id'],
     },
   },
+  {
+    name: 'reminder_set',
+    description: 'MANDATORY when the user asks to be reminded about something at a time (ingetin gua, remind me): call this BEFORE answering and only confirm after it succeeds. Creates a phone notification reminder that fires even when the app is closed. Give at as ISO local time in the phone timezone (e.g. 2027-01-03T07:00) computed from the current date/time in the conversation, or in_minutes for relative reminders. repeat: none (default), daily, or weekly.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'What to remind the user about.' },
+        at: { type: 'string', description: 'ISO local date-time, e.g. 2027-01-03T07:00.' },
+        in_minutes: { type: 'integer', description: 'Relative reminder: minutes from now. Use instead of at.' },
+        repeat: { type: 'string', enum: ['none', 'daily', 'weekly'] },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: 'reminder_list',
+    description: 'List upcoming reminders with their ids, times, and repeat setting.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'reminder_cancel',
+    description: 'Cancel a reminder by id. Find the id with reminder_list first.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The reminder id to cancel.' } },
+      required: ['id'],
+    },
+  },
 ];
+
 
 const actions = {
   memory_save: args => ({ action: 'save', text: args.text || '', scope: args.scope || 'project' }),
@@ -76,6 +105,9 @@ const actions = {
   memory_list: args => ({ action: 'list', limit: args.limit }),
   memory_update: args => ({ action: 'update', id: args.id || '', text: args.text || '' }),
   memory_delete: args => ({ action: 'delete', id: args.id || '' }),
+  reminder_set: args => ({ action: 'reminder_set', text: args.text || '', at: args.at || '', in_minutes: args.in_minutes || 0, repeat: args.repeat || 'none' }),
+  reminder_list: () => ({ action: 'reminder_list' }),
+  reminder_cancel: args => ({ action: 'reminder_cancel', id: args.id || '' }),
 };
 
 const reply = value => process.stdout.write(JSON.stringify(value) + '\n');
@@ -102,7 +134,13 @@ async function callMemory(id, name, args) {
   if (!result) return fail(id, 'The memory store returned an unreadable response.');
   if (result.error) return fail(id, result.error);
   let text;
-  if (result.saved) text = 'Saved to ' + result.saved.scope + ' memory: ' + result.saved.text;
+  if (result.reminder) text = 'Reminder set for ' + result.reminder.at + ' (' + result.reminder.repeat + '): ' + result.reminder.text + (result.exact ? '' : ' Note: Android may deliver it a few minutes late because exact alarms are not permitted.');
+  else if (Array.isArray(result.reminders)) {
+    text = result.reminders.length
+      ? result.reminders.map(r => '- ' + r.at + ' (' + r.repeat + ') ' + r.text + ' (id: ' + r.id + ')').join('\n')
+      : 'No upcoming reminders.';
+  }
+  else if (result.saved) text = 'Saved to ' + result.saved.scope + ' memory: ' + result.saved.text;
   else if (result.updated) text = 'Updated memory: ' + result.updated.text;
   else if (typeof result.deleted === 'boolean') {
     text = result.deleted ? 'Memory deleted.' : 'No visible memory with that id.';

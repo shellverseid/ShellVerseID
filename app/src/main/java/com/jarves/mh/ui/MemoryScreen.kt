@@ -56,7 +56,13 @@ import com.jarves.mh.model.Project
 import com.jarves.mh.runtime.AgentMemoryStore
 import com.jarves.mh.runtime.MemoryEntry
 import com.jarves.mh.runtime.MemoryScope
+import com.jarves.mh.runtime.Reminder
+import com.jarves.mh.runtime.ReminderRepeat
+import com.jarves.mh.runtime.ReminderScheduler
+import com.jarves.mh.runtime.ReminderStore
+import com.jarves.mh.runtime.formatReminderTime
 import com.jarves.mh.runtime.looksLikeCredential
+import com.jarves.mh.runtime.parseReminderTime
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,6 +82,9 @@ private enum class MemoryFilter { ALL, GLOBAL, PROJECT }
 internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { AgentMemoryStore(context) }
+    val reminderStore = remember(context) { ReminderStore(context) }
+    var reminders by remember { mutableStateOf<List<Reminder>>(emptyList()) }
+    var addingReminder by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<MemoryEntry>?>(null) }
     var filter by remember { mutableStateOf(MemoryFilter.ALL) }
@@ -91,6 +100,7 @@ internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
             entries = withContext(Dispatchers.IO) {
                 store.list().sortedByDescending { it.updatedAtMillis }
             }
+            reminders = withContext(Dispatchers.IO) { reminderStore.list() }
         }
     }
 
@@ -142,6 +152,74 @@ internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.reminder_title),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { addingReminder = true }) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.reminder_add),
+                        )
+                    }
+                }
+            }
+            if (reminders.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.reminder_empty),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(reminders, key = { "reminder-" + it.id }) { reminder ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(reminder.text, style = MaterialTheme.typography.bodyMedium)
+                            val repeatLabel = stringResource(
+                                when (reminder.repeat) {
+                                    ReminderRepeat.NONE -> R.string.reminder_repeat_none
+                                    ReminderRepeat.DAILY -> R.string.reminder_repeat_daily
+                                    ReminderRepeat.WEEKLY -> R.string.reminder_repeat_weekly
+                                },
+                            )
+                            Text(
+                                formatReminderTime(reminder.triggerAtMillis) + " · " + repeatLabel,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                operation {
+                                    ReminderScheduler.cancel(context, reminder.id)
+                                    reminderStore.delete(reminder.id)
+                                }
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.reminder_delete),
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     stringResource(R.string.memory_description),
@@ -203,6 +281,19 @@ internal fun MemoryScreen(projects: List<Project>, onBack: () -> Unit) {
         }
     }
 
+    if (addingReminder) {
+        ReminderEditorDialog(
+            onDismiss = { addingReminder = false },
+            onSave = { text, at, repeat ->
+                addingReminder = false
+                operation {
+                    val trigger = parseReminderTime(at, 0, System.currentTimeMillis())
+                    val reminder = reminderStore.add(text, trigger, repeat, projectId = "")
+                    ReminderScheduler.schedule(context, reminder)
+                }
+            },
+        )
+    }
     if (adding) {
         MemoryEditorDialog(
             title = stringResource(R.string.memory_add),
@@ -387,6 +478,67 @@ private fun MemoryEditorDialog(
             Button(
                 enabled = canSave,
                 onClick = { onSave(text, scopeChoice, projectId) },
+            ) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderEditorDialog(
+    onDismiss: () -> Unit,
+    onSave: (text: String, at: String, repeat: ReminderRepeat) -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    var at by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf(ReminderRepeat.NONE) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reminder_add)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.reminder_text_hint)) },
+                    shape = RoundedCornerShape(14.dp),
+                )
+                OutlinedTextField(
+                    value = at,
+                    onValueChange = { at = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.reminder_time_hint)) },
+                    shape = RoundedCornerShape(14.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = repeat == ReminderRepeat.NONE,
+                        onClick = { repeat = ReminderRepeat.NONE },
+                        label = { Text(stringResource(R.string.reminder_repeat_none)) },
+                    )
+                    FilterChip(
+                        selected = repeat == ReminderRepeat.DAILY,
+                        onClick = { repeat = ReminderRepeat.DAILY },
+                        label = { Text(stringResource(R.string.reminder_repeat_daily)) },
+                    )
+                    FilterChip(
+                        selected = repeat == ReminderRepeat.WEEKLY,
+                        onClick = { repeat = ReminderRepeat.WEEKLY },
+                        label = { Text(stringResource(R.string.reminder_repeat_weekly)) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = text.isNotBlank() && at.isNotBlank(),
+                onClick = { onSave(text, at, repeat) },
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
