@@ -2575,11 +2575,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startRuntimeSetup() {
         // Local GGUF / remote Hermes have nothing to download; entering the app is the setup.
-        if (!lightMode && _state.value.agentKind.isLocalGguf) {
+        if (_state.value.agentMode != AgentMode.LIGHT && _state.value.agentKind.isLocalGguf) {
             finishLocalGgufOnboarding()
             return
         }
-        if (!lightMode && _state.value.agentKind.isHermes) {
+        if (_state.value.agentMode != AgentMode.LIGHT && _state.value.agentKind.isHermes) {
             finishHermesOnboarding()
             return
         }
@@ -5862,16 +5862,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
         }
-        if (!lightMode && _state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
+        if (_state.value.agentMode != AgentMode.LIGHT && _state.value.agentKind == AgentKind.ANTIGRAVITY && _state.value.agentUpdating == AgentKind.ANTIGRAVITY) {
             _state.update { it.copy(toastMessage = it.agentUpdateMessage) }
             return
         }
-        if (!lightMode && _state.value.agentKind == AgentKind.ANTIGRAVITY &&
+        if (_state.value.agentMode != AgentMode.LIGHT && _state.value.agentKind == AgentKind.ANTIGRAVITY &&
             _state.value.antigravityAuth.status != AntigravityAuthStatus.SIGNED_IN) {
             _state.update { it.copy(toastMessage = str(R.string.vm_antigravity_signin_before_task)) }
             return
         }
-        if (!lightMode && _state.value.agentKind == AgentKind.DEEPSEEK_HARNESS && _state.value.provider.kind == ProviderKind.CLAUDE) {
+        if (_state.value.agentMode != AgentMode.LIGHT && _state.value.agentKind == AgentKind.DEEPSEEK_HARNESS && _state.value.provider.kind == ProviderKind.CLAUDE) {
             _state.update { it.copy(toastMessage = str(R.string.vm_dsh_claude_unsupported)) }
             return
         }
