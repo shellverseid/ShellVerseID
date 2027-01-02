@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Logo ShellVerse" width="120" height="120" style="border-radius: 28px;" />
+  <img src="docs/banner.png" alt="ShellVerse — Multi-Agent Workspace" width="100%" />
 
   # ShellVerse
 
@@ -79,8 +79,8 @@ Dikembangkan dan dikelola oleh [@hekihrdyns](https://github.com/shellverseid).
 Prasyarat: JDK 17 dan Android SDK (platform 36, build-tools 36.0.0, CMake 3.22.1, NDK 28.2.13676358).
 
 ```bash
-git clone --recurse-submodules https://github.com/shellverseid/ShellVerseID.git
-cd ShellVerseID
+git clone --recurse-submodules https://github.com/shellverseid/ShellVerse.git
+cd ShellVerse
 ./gradlew assembleOnlineRelease
 ```
 
